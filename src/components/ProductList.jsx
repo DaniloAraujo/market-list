@@ -162,7 +162,7 @@ export default function ProductList({
             {categories.map((cat) => {
               const info = resolveCategory(cat, custom);
               return (
-                <CategoryChip key={cat} active={activeCategory === cat} onClick={() => setCategory(cat)}>
+                <CategoryChip key={cat} active={activeCategory === cat} onClick={() => setCategory(activeCategory === cat ? 'todos' : cat)}>
                   <span aria-hidden>{info.emoji}</span>
                   {info.label}
                 </CategoryChip>
