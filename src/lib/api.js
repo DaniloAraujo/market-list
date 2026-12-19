@@ -72,6 +72,14 @@ export async function api(path, { method = 'GET', body, token = tokenStorage.get
   }
 
   if (!response.ok) {
+    if (path.startsWith('/v1/auth/')) {
+      if (response.status === 429) throw new ApiError(429, 'RATE_LIMITED', 'Muitas tentativas. Aguarde e tente novamente.');
+      if (path === '/v1/auth/login' && [401, 403].includes(response.status)) {
+        throw new ApiError(401, 'INVALID_CREDENTIALS', 'E-mail ou senha incorretos. Confira também se confirmou seu e-mail.');
+      }
+      if (payload?.error?.code === 'INVALID_TOKEN') throw new ApiError(400, 'INVALID_TOKEN', 'Link inválido ou expirado. Solicite outro.');
+      throw new ApiError(response.status, 'REQUEST_FAILED', 'Não foi possível concluir. Confira os dados e tente novamente.');
+    }
     const error = payload?.error;
     if (response.status === 401 && token) unauthorizedListeners.forEach((listener) => listener());
     throw new ApiError(

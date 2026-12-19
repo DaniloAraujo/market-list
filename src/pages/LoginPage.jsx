@@ -36,8 +36,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(googleFailed ? 'Não foi possível entrar com o Google. Tente de novo.' : '');
-  const [needsVerification, setNeedsVerification] = useState(false);
-  const [disabled, setDisabled] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState(false);
@@ -54,8 +52,6 @@ export default function LoginPage() {
     nextParams.delete('error');
     setParams(nextParams, { replace: true });
     setError('');
-    setNeedsVerification(false);
-    setDisabled(false);
   };
 
   const rememberNext = () => pendingNext.set(next === '/' ? null : next);
@@ -63,8 +59,6 @@ export default function LoginPage() {
   const submit = async (event) => {
     event.preventDefault();
     setError('');
-    setNeedsVerification(false);
-    setDisabled(false);
     setBusy(true);
     rememberNext();
     try {
@@ -73,9 +67,9 @@ export default function LoginPage() {
           api('/v1/auth/register', { method: 'POST', body: { name, email, password }, token: null, captcha })
         );
         if (result.verificationRequired === false) {
-          await turnstile.withToken((captcha) => login(email, password, captcha));
-          pendingNext.clear();
-          navigate(next, { replace: true });
+          switchMode();
+          setPassword('');
+          setError('Solicitação recebida. Entre com suas credenciais ou recupere sua senha.');
         } else {
           setRegisteredEmail(email);
         }
@@ -85,10 +79,7 @@ export default function LoginPage() {
         navigate(next, { replace: true });
       }
     } catch (err) {
-      if (err.code === 'EMAIL_NOT_VERIFIED') setNeedsVerification(true);
-      if (err.code === 'ACCOUNT_DISABLED') setDisabled(true);
-      const field = err.details?.[0]?.message;
-      setError(err.code === 'VALIDATION_ERROR' && field ? `${err.message} ${field}.` : err.message);
+      setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -111,14 +102,14 @@ export default function LoginPage() {
         <div className="flex flex-col items-center gap-3 text-center">
           <MailCheck className="h-10 w-10 text-primary" />
           <p className="text-sm">
-            Enviamos um e-mail para <strong>{registeredEmail}</strong>. Abra o link para confirmar sua conta e depois entre. Se este e-mail já teve uma conta desativada, o link serve para reativá-la.
+            Confira as instruções em <strong>{registeredEmail}</strong>. Abra o link para confirmar sua conta e depois entre. Se este e-mail já teve uma conta desativada, o link serve para reativá-la.
           </p>
           <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
             Não encontrou? Olhe também a pasta de <strong className="text-foreground">spam</strong> ou lixo eletrônico e, se o
             e-mail estiver lá, marque como “não é spam”. Pode levar alguns minutos para chegar.
           </p>
           <Button variant="ghost" size="sm" onClick={resend} disabled={resent}>
-            {resent ? 'E-mail reenviado' : 'Reenviar e-mail'}
+            {resent ? 'Reenvio solicitado' : 'Reenviar e-mail'}
           </Button>
           <div ref={turnstile.containerRef} />
           {error && <p className="text-xs text-destructive">{error}</p>}
@@ -192,14 +183,9 @@ export default function LoginPage() {
             {error}
           </p>
         )}
-        {disabled && (
-          <Button type="button" variant="soft" size="sm" onClick={switchMode}>
-            Reativar minha conta
-          </Button>
-        )}
-        {needsVerification && (
+        {error && mode === 'login' && (
           <Button type="button" variant="ghost" size="sm" onClick={resend} disabled={resent}>
-            {resent ? 'E-mail reenviado' : 'Reenviar e-mail de confirmação'}
+            {resent ? 'Reenvio solicitado' : 'Reenviar e-mail de confirmação'}
           </Button>
         )}
 
