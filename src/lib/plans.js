@@ -5,9 +5,10 @@ export const PLAN_FEATURES = {
 };
 
 export const PERIODS = [
-  { key: 'monthly', label: 'Mensal', months: 1 },
-  { key: 'quarterly', label: 'Trimestral', months: 3 },
-  { key: 'semiannual', label: 'Semestral', months: 6 },
+  { key: 'monthly', label: 'Mensal', months: 1, per: 'mês' },
+  { key: 'quarterly', label: 'Trimestral', months: 3, per: '3 meses' },
+  { key: 'semiannual', label: 'Semestral', months: 6, per: '6 meses' },
+  { key: 'annual', label: 'Anual', months: 12, per: 'ano' },
 ];
 
 export const formatCents = (cents) =>

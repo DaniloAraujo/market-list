@@ -34,7 +34,9 @@ function Feature({ children }) {
 
 function PlanCard({ planKey, price, period, current, highlight, action }) {
   const plan = PLAN_FEATURES[planKey];
-  const months = PERIODS.find((p) => p.key === period)?.months ?? 1;
+  const option = PERIODS.find((p) => p.key === period);
+  const months = option?.months ?? 1;
+  const per = option?.per ?? 'mês';
   return (
     <article
       className={cn(
@@ -54,7 +56,7 @@ function PlanCard({ planKey, price, period, current, highlight, action }) {
         ) : (
           <>
             <span className="font-display text-3xl font-semibold">{formatCents(price)}</span>
-            <span className="text-sm text-muted-foreground"> / {months === 1 ? 'mês' : `${months} meses`}</span>
+            <span className="text-sm text-muted-foreground"> / {per}</span>
           </>
         )}
       </p>
@@ -283,7 +285,7 @@ export default function PlansScreen() {
                 aria-checked={period === option.key}
                 onClick={() => setPeriod(option.key)}
                 className={cn(
-                  'rounded-full px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                  'rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
                   period === option.key ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
