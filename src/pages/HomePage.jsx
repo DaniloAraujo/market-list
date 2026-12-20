@@ -3,7 +3,9 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import { CategoriesContext } from '@/categories/categories-context';
 import AppShell from '@/components/app/AppShell';
+import GiftNoticeModal from '@/components/modals/GiftNoticeModal';
 import ImportListsModal from '@/components/modals/ImportListsModal';
+import UpgradeModal from '@/components/modals/UpgradeModal';
 import Logo from '@/components/Logo';
 import { StoreContext } from '@/stores/store-context';
 import { useCloudStore } from '@/stores/useCloudStore';
@@ -42,6 +44,8 @@ function CloudHome({ user }) {
   return (
     <Frame store={store}>
       <ImportListsModal userId={user.id} store={store} />
+      <UpgradeModal />
+      <GiftNoticeModal />
     </Frame>
   );
 }

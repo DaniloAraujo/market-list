@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { templateCategories, templateToItems } from '@/data/listTemplates';
 import { readSnapshot, writeSnapshot } from '@/lib/offlineCache';
+import { handleUpgradeError, requestUpgrade } from '@/lib/upgrade';
 import { useListSocket } from './useListSocket';
 
 const currentKey = (userId) => `cloud:current:${userId}`;
@@ -16,6 +17,7 @@ const toProduct = (item) => ({
   unitPrice: item.unitPriceCents / 100,
   note: item.note ?? '',
   collected: item.collected,
+  locked: Boolean(item.locked),
   createdBy: item.createdBy,
   updatedBy: item.updatedBy,
 });
@@ -35,6 +37,10 @@ const toApiFields = (fields) => {
 };
 
 const NO_CATEGORIES = [];
+
+const reportError = (error) => {
+  if (!handleUpgradeError(error)) toast.error(error.message);
+};
 
 const EDITABLE = ['name', 'category', 'quantity', 'unit', 'unitPrice', 'note', 'collected'];
 
@@ -69,7 +75,8 @@ export function useCloudStore(user) {
   }, [user.id, lists, limits, itemsByList, categoriesByList]);
 
   const allLists = useMemo(() => [...lists.owned, ...lists.shared], [lists]);
-  const currentId = allLists.some((l) => l.id === preferredId) ? preferredId : (allLists[0]?.id ?? null);
+  const openLists = useMemo(() => allLists.filter((l) => !l.locked), [allLists]);
+  const currentId = openLists.some((l) => l.id === preferredId) ? preferredId : (openLists[0]?.id ?? null);
 
   const latest = useRef({ itemsByList, lists, currentId });
   useEffect(() => {
@@ -113,10 +120,11 @@ export function useCloudStore(user) {
         patchSummary(list);
       } catch (error) {
         if (error.status === 404) dropList(listId, 'removed');
+        else if (error.code === 'LIST_LOCKED') refreshLists().catch(() => {});
         else toast.error(error.message);
       }
     },
-    [patchSummary, dropList]
+    [patchSummary, dropList, refreshLists]
   );
 
   useEffect(() => {
@@ -223,11 +231,16 @@ export function useCloudStore(user) {
   const addProduct = useCallback(
     async (product) => {
       const listId = latest.current.currentId;
-      const { item } = await api(`/v1/lists/${listId}/items`, {
-        method: 'POST',
-        body: toApiFields({ ...product, category: product.category || 'outros' }),
-      });
-      upsert(listId, toProduct(item));
+      try {
+        const { item } = await api(`/v1/lists/${listId}/items`, {
+          method: 'POST',
+          body: toApiFields({ ...product, category: product.category || 'outros' }),
+        });
+        upsert(listId, toProduct(item));
+      } catch (error) {
+        if (handleUpgradeError(error)) return;
+        throw error;
+      }
     },
     [upsert]
   );
@@ -250,7 +263,7 @@ export function useCloudStore(user) {
         if (isLatest()) upsert(listId, toProduct(item));
       } catch (error) {
         if (isLatest()) upsert(listId, before);
-        toast.error(error.message);
+        reportError(error);
       }
     },
     [upsert]
@@ -259,7 +272,8 @@ export function useCloudStore(user) {
   const toggleProduct = useCallback(
     (itemId) => {
       const current = itemsOf(latest.current.currentId).find((p) => p.id === itemId);
-      if (current) patchItem(itemId, { collected: !current.collected });
+      if (current?.locked) requestUpgrade({ code: 'ITEM_LOCKED' });
+      else if (current) patchItem(itemId, { collected: !current.collected });
     },
     [patchItem]
   );
@@ -267,11 +281,13 @@ export function useCloudStore(user) {
   const removeProduct = useCallback(
     async (itemId) => {
       const listId = latest.current.currentId;
+      const hadLocked = itemsOf(listId).some((p) => p.locked);
       mutations.current += 1;
       itemSeq.current[itemId] = (itemSeq.current[itemId] ?? 0) + 1;
       setItemsByList((prev) => ({ ...prev, [listId]: (prev[listId] ?? []).filter((p) => p.id !== itemId) }));
       try {
         await api(`/v1/lists/${listId}/items/${itemId}`, { method: 'DELETE' });
+        if (hadLocked) loadList(listId);
       } catch (error) {
         toast.error(error.message);
         loadList(listId);
@@ -285,13 +301,17 @@ export function useCloudStore(user) {
       const listId = latest.current.currentId;
       mutations.current += 1;
       const mark = mutations.current;
-      setItemsByList((prev) => ({ ...prev, [listId]: optimistic(prev[listId] ?? []) }));
+      const apply = (items) => {
+        const changed = optimistic(items.filter((p) => !p.locked));
+        return action === 'clear_all' ? changed : [...changed, ...items.filter((p) => p.locked)];
+      };
+      setItemsByList((prev) => ({ ...prev, [listId]: apply(prev[listId] ?? []) }));
       try {
         const { items } = await api(`/v1/lists/${listId}/items/actions`, { method: 'POST', body: { action } });
         if (mutations.current === mark) setItems(listId, items.map(toProduct));
         else loadList(listId);
       } catch (error) {
-        toast.error(error.message);
+        reportError(error);
         loadList(listId);
       }
     },
@@ -309,8 +329,9 @@ export function useCloudStore(user) {
   const restoreProducts = useCallback(
     async (snapshot) => {
       const listId = latest.current.currentId;
-      const current = itemsOf(listId);
-      setItems(listId, snapshot);
+      const all = itemsOf(listId);
+      const current = all.filter((p) => !p.locked);
+      setItems(listId, [...snapshot, ...all.filter((p) => p.locked)]);
 
       const currentById = new Map(current.map((p) => [p.id, p]));
       const snapshotIds = new Set(snapshot.map((p) => p.id));
@@ -371,7 +392,13 @@ export function useCloudStore(user) {
 
   const createList = useCallback(async () => {
     const name = `Lista ${latest.current.lists.owned.length + 1}`;
-    const { list } = await api('/v1/lists', { method: 'POST', body: { name } });
+    let list;
+    try {
+      ({ list } = await api('/v1/lists', { method: 'POST', body: { name } }));
+    } catch (error) {
+      if (handleUpgradeError(error)) return null;
+      throw error;
+    }
     savedNames.current[list.id] = list.name;
     setLists((prev) => ({ ...prev, owned: [...prev.owned, list] }));
     setItems(list.id, []);
@@ -386,7 +413,8 @@ export function useCloudStore(user) {
       };
       const { created } = await api('/v1/lists/import', { method: 'POST', body });
       if (created.length === 0) {
-        throw new Error('Você atingiu o limite de listas. Exclua uma para criar outra.');
+        requestUpgrade({ code: 'LIST_LIMIT_REACHED' });
+        return null;
       }
       await refreshLists();
       setPreferredId(created[0].id);
@@ -437,7 +465,7 @@ export function useCloudStore(user) {
 
   const withCounts = useCallback(
     (list) => {
-      const items = itemsByList[list.id];
+      const items = itemsByList[list.id]?.filter((p) => !p.locked);
       if (!items) return list;
       return { ...list, itemCount: items.length, collectedCount: items.filter((p) => p.collected).length };
     },
@@ -447,6 +475,18 @@ export function useCloudStore(user) {
   const owned = useMemo(() => lists.owned.map(withCounts), [lists.owned, withCounts]);
   const shared = useMemo(() => lists.shared.map(withCounts), [lists.shared, withCounts]);
   const currentList = useMemo(() => [...owned, ...shared].find((l) => l.id === currentId) ?? null, [owned, shared, currentId]);
+  const currentItems = itemsByList[currentId];
+  const products = useMemo(() => (currentItems ?? []).filter((p) => !p.locked), [currentItems]);
+  const lockedProducts = useMemo(() => (currentItems ?? []).filter((p) => p.locked), [currentItems]);
+
+  const selectList = useCallback((id) => {
+    const target = [...latest.current.lists.owned, ...latest.current.lists.shared].find((l) => l.id === id);
+    if (target?.locked) {
+      requestUpgrade({ code: 'LIST_LOCKED' });
+      return;
+    }
+    setPreferredId(id);
+  }, []);
 
   return {
     mode: 'cloud',
@@ -457,11 +497,12 @@ export function useCloudStore(user) {
     limits,
     membersVersion,
     currentList,
-    products: itemsByList[currentId] ?? [],
+    products,
+    lockedProducts,
     categories: categoriesByList[currentId] ?? NO_CATEGORIES,
     createCategory,
     deleteCategory,
-    selectList: setPreferredId,
+    selectList,
     createList,
     createListFromTemplate,
     renameList,

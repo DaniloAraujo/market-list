@@ -6,6 +6,7 @@ import ListSummary from '@/components/app/ListSummary';
 import { PageBody, PageHeader } from '@/components/app/PageHeader';
 import ListHeader from '@/components/ListHeader';
 import AddProductForm from '@/components/AddProductForm';
+import LockedProducts from '@/components/LockedProducts';
 import ProductList from '@/components/ProductList';
 import EditProductDialog from '@/components/EditProductDialog';
 import EmptyState from '@/components/EmptyState';
@@ -191,6 +192,13 @@ export default function ListScreen() {
                 ) : (
                   <EmptyState />
                 )}
+
+                <LockedProducts
+                  products={store.lockedProducts ?? []}
+                  max={limits?.maxItemsPerList}
+                  canEdit={canEdit}
+                  onDelete={(product) => store.removeProduct(product.id)}
+                />
 
                 <TotalBar products={products} className="xl:hidden" />
               </div>

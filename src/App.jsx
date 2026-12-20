@@ -10,6 +10,7 @@ import { ForgotPasswordPage, ResetPasswordPage } from "@/pages/PasswordPages";
 import { PrivacyPage, TermsPage } from "@/pages/LegalPages";
 import ChartsScreen from "@/screens/ChartsScreen";
 import ListScreen from "@/screens/ListScreen";
+import PlansScreen from "@/screens/PlansScreen";
 import ProfileScreen from "@/screens/ProfileScreen";
 import VerifyEmailPage from "@/pages/VerifyEmailPage";
 import { API_ENABLED } from "@/lib/api";
@@ -24,6 +25,7 @@ export default function App() {
             <Route index element={<ListScreen />} />
             <Route path="graficos" element={<ChartsScreen />} />
             <Route path="perfil" element={<ProfileScreen />} />
+            {API_ENABLED && <Route path="planos" element={<PlansScreen />} />}
           </Route>
           <Route path="/graficos" element={<Navigate to="/app/graficos" replace />} />
           <Route path="/perfil" element={<Navigate to="/app/perfil" replace />} />

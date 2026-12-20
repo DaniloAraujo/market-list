@@ -10,6 +10,7 @@ import NewListDialog from '@/components/NewListDialog';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { SITE_STATE } from '@/lib/routes';
+import { requestUpgrade } from '@/lib/upgrade';
 
 export default function AppShell({ store }) {
   const { pathname } = useLocation();
@@ -21,11 +22,16 @@ export default function AppShell({ store }) {
     scroller.current?.scrollTo(0, 0);
   }, [pathname, store.currentList?.id]);
 
-  const shell = useMemo(() => ({ openNewList: () => setNewListOpen(true) }), []);
+  const listsFull = store.mode === 'cloud' && store.limits && store.owned.length >= store.limits.maxLists;
+
+  const shell = useMemo(
+    () => ({ openNewList: () => (listsFull ? requestUpgrade({ code: 'LIST_LIMIT_REACHED' }) : setNewListOpen(true)) }),
+    [listsFull]
+  );
 
   const openNewList = () => {
     setMenuOpen(false);
-    setNewListOpen(true);
+    shell.openNewList();
   };
 
   const createBlankList = async () => {
@@ -39,8 +45,8 @@ export default function AppShell({ store }) {
 
   const createTemplateList = async (template) => {
     try {
-      await store.createListFromTemplate(template);
-      toast.success(`Lista “${template.name}” criada`);
+      const created = await store.createListFromTemplate(template);
+      if (created) toast.success(`Lista “${template.name}” criada`);
     } catch (error) {
       toast.error(error.message);
       throw error;

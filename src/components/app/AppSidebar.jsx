@@ -1,11 +1,13 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { ChartPie, Eye, Globe, ListChecks, LogOut, MoreVertical, Pencil, Plus, UserRound } from 'lucide-react';
+import { ChartPie, Eye, Globe, ListChecks, Lock, LogOut, MoreVertical, Pencil, Plus, Sparkles, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/auth-context';
 import Avatar from '@/components/Avatar';
 import Logo from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { API_ENABLED } from '@/lib/api';
+import { PLAN_FEATURES } from '@/lib/plans';
 import { APP_HOME, SITE_STATE } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -13,6 +15,7 @@ const NAV = [
   { to: APP_HOME, end: true, label: 'Listas', Icon: ListChecks },
   { to: `${APP_HOME}/graficos`, label: 'Gráficos', Icon: ChartPie },
   { to: `${APP_HOME}/perfil`, label: 'Perfil', Icon: UserRound },
+  ...(API_ENABLED ? [{ to: `${APP_HOME}/planos`, label: 'Planos', Icon: Sparkles }] : []),
 ];
 
 function NavItem({ to, end, label, Icon, badge, onNavigate }) {
@@ -48,16 +51,33 @@ function ListItem({ list, active, onSelect }) {
       type="button"
       onClick={() => onSelect(list.id)}
       aria-current={active ? 'true' : undefined}
-      title={list.role !== 'owner' && list.owner ? `Compartilhada por ${list.owner.name}` : list.name}
+      aria-disabled={list.locked || undefined}
+      title={
+        list.locked
+          ? 'Bloqueada: passou do limite do seu plano'
+          : list.role !== 'owner' && list.owner
+            ? `Compartilhada por ${list.owner.name}`
+            : list.name
+      }
       className={cn(
         'flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-        active ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+        list.locked
+          ? 'text-muted-foreground/60 hover:bg-muted/50'
+          : active
+            ? 'bg-muted font-medium text-foreground'
+            : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
       )}
     >
       <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0 rounded-full', active ? 'bg-primary' : 'bg-border')} />
       <span className="min-w-0 flex-1 truncate">{list.name}</span>
-      {RoleIcon && <RoleIcon className="h-3.5 w-3.5 shrink-0" aria-label={list.role === 'viewer' ? 'Somente leitura' : 'Pode editar'} />}
-      {pending > 0 && <span className="text-xs tabular-nums text-muted-foreground">{pending}</span>}
+      {list.locked ? (
+        <Lock className="h-3.5 w-3.5 shrink-0" aria-label="Bloqueada" />
+      ) : (
+        <>
+          {RoleIcon && <RoleIcon className="h-3.5 w-3.5 shrink-0" aria-label={list.role === 'viewer' ? 'Somente leitura' : 'Pode editar'} />}
+          {pending > 0 && <span className="text-xs tabular-nums text-muted-foreground">{pending}</span>}
+        </>
+      )}
     </button>
   );
 }
@@ -127,6 +147,8 @@ export default function AppSidebar({ store, onNewList, onNavigate }) {
   const { owned, shared, currentList, limits } = store;
   const pending = store.products.filter((product) => !product.collected).length;
   const full = limits && owned.length >= limits.maxLists;
+  const canUpgrade = store.mode === 'cloud' && limits?.plan !== 'premium';
+  const lockedCount = [...owned, ...shared].filter((list) => list.locked).length;
 
   const select = (id) => {
     store.selectList(id);
@@ -166,7 +188,7 @@ export default function AppSidebar({ store, onNewList, onNavigate }) {
                   size="icon-sm"
                   className="-mr-2 h-7 w-7 text-muted-foreground"
                   onClick={onNewList}
-                  disabled={full}
+                  disabled={full && !canUpgrade}
                   aria-label="Nova lista"
                   title={full ? `Limite de ${limits.maxLists} listas atingido` : 'Nova lista'}
                 >
@@ -183,7 +205,23 @@ export default function AppSidebar({ store, onNewList, onNavigate }) {
                 <Plus className="h-4 w-4" /> Criar uma lista
               </button>
             )}
-            {full && <p className="px-3 text-xs text-muted-foreground">Limite de {limits.maxLists} listas atingido.</p>}
+            {full && store.mode === 'cloud' && (
+              <Link
+                to={`${APP_HOME}/planos`}
+                onClick={onNavigate}
+                className="block rounded-lg bg-primary-soft px-3 py-2.5 text-xs text-accent-foreground transition-colors hover:bg-primary-soft/70"
+              >
+                <span className="block font-medium">
+                  Plano {PLAN_FEATURES[limits.plan]?.name ?? 'Grátis'}: {limits.maxLists} {limits.maxLists === 1 ? 'lista' : 'listas'}
+                </span>
+                {lockedCount > 0
+                  ? `${lockedCount} ${lockedCount === 1 ? 'lista bloqueada' : 'listas bloqueadas'}. Veja os planos para liberar.`
+                  : canUpgrade
+                    ? 'Quer mais listas? Veja os planos.'
+                    : 'Você está no maior plano.'}
+              </Link>
+            )}
+            {full && store.mode !== 'cloud' && <p className="px-3 text-xs text-muted-foreground">Limite de {limits.maxLists} listas atingido.</p>}
             {shared.length > 0 && <ListGroup title="Compartilhadas comigo" lists={shared} currentId={currentList?.id} onSelect={select} />}
           </>
         )}
