@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import Logo from '@/components/Logo';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
-const CONTACT_EMAIL = 'daniloo.ag2@gmail.com';
-const UPDATED_AT = '29 de outubro de 2026';
+const UPDATED_AT = '20 de dezembro de 2026';
 
 function LegalLayout({ title, children }) {
   return (

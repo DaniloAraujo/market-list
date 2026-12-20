@@ -11,6 +11,18 @@
       "has": [{ "type": "host", "value": "www.tanalistaapp.com" }],
       "destination": "https://tanalistaapp.com/$1",
       "permanent": true
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "tanalista.com.br" }],
+      "destination": "https://tanalistaapp.com/$1",
+      "permanent": true
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.tanalista.com.br" }],
+      "destination": "https://tanalistaapp.com/$1",
+      "permanent": true
     }
   ],
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],

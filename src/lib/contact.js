@@ -1,1 +1,1 @@
-export const CONTACT_EMAIL = 'daniloo.ag2@gmail.com';
+export const CONTACT_EMAIL = 'suporte@tanalista.com.br';
