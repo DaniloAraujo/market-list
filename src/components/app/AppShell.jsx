@@ -15,12 +15,33 @@ import { requestUpgrade } from '@/lib/upgrade';
 export default function AppShell({ store }) {
   const { pathname } = useLocation();
   const scroller = useRef(null);
+  const headerRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [newListOpen, setNewListOpen] = useState(false);
 
   useEffect(() => {
     scroller.current?.scrollTo(0, 0);
   }, [pathname, store.currentList?.id]);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return undefined;
+    const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
+    const originals = metas.map((meta) => meta.getAttribute('content'));
+    const apply = () => {
+      const color = getComputedStyle(header).backgroundColor;
+      metas.forEach((meta) => meta.setAttribute('content', color));
+      document.documentElement.style.backgroundColor = color;
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      observer.disconnect();
+      metas.forEach((meta, index) => meta.setAttribute('content', originals[index]));
+      document.documentElement.style.backgroundColor = '';
+    };
+  }, []);
 
   const listsFull = store.mode === 'cloud' && store.limits && store.owned.length >= store.limits.maxLists;
 
@@ -61,7 +82,7 @@ export default function AppShell({ store }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 lg:hidden">
+          <header ref={headerRef} className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 lg:hidden">
             <Button variant="ghost" size="icon" onClick={() => setMenuOpen(true)} aria-label="Abrir menu">
               <Menu />
             </Button>

@@ -123,7 +123,7 @@ function UserMenu({ onNavigate }) {
           <MoreVertical className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" side="top" className="w-56">
+      <DropdownMenuContent align="end" side="top" className="pointer-events-auto w-56">
         <DropdownMenuItem asChild>
           <Link to={`${APP_HOME}/perfil`} onClick={onNavigate}>
             <UserRound /> Meu perfil
