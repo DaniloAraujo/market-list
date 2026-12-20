@@ -14,12 +14,14 @@ A modern list app built with React and Vite. Make lists for groceries, home, tri
 - 🎨 **Modern UI** - Brand-based design system with light/dark themes (Tailwind CSS + Radix UI)
 - ↩️ **Undo** - Removed items and bulk actions can be undone from a toast
 - 🎉 **Progress** - Running totals and a celebration when the list is complete
-- 💾 **Local mode** - Without an account, lists stay in the browser (localStorage)
+- 🏠 **Landing page** - Public page at `/`; signed-in visitors go straight to the app at `/app` and can open the landing page again from the user menu
+- 🖥️ **Desktop layout** - Sidebar with navigation and lists, full-width pages, list summary panel and keyboard shortcuts (`N` new item, `/` search)
+- 💾 **Local mode** - Only when `VITE_API_URL` is not set (development); otherwise the app requires an account
 - ☁️ **Cloud mode** - Sign in (e-mail/password or Google) to keep up to 3 lists (150 items each) in your account, on any device
 - 🔗 **Sharing** - Invite people by link (valid for one person, expires in 4 hours) as *read-only* or *editor*; shared lists appear next to your own, and the owner can remove people at any time
 - 🗑️ **Delete account** - Accounts are deactivated, not erased; the same e-mail (or Google) can reactivate it and bring the lists back
 - 🔄 **Real time** - Changes made by other people or other devices appear instantly (WebSocket)
-- 📱 **PWA Ready** - Installable as a Progressive Web App
+- 📱 **Mobile** - The phone app ships through the stores (separate repository); the web keeps a service worker for offline start
 - 📴 **Offline start** - The app shell is cached and the last synced lists are shown without a connection; changes made offline are not queued yet
 
 ## Tech Stack

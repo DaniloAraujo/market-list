@@ -7,9 +7,9 @@ const listeners = new Set();
 const readMode = () => {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return MODES.includes(saved) ? saved : 'system';
+    return MODES.includes(saved) ? saved : 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 };
 
@@ -21,7 +21,7 @@ const subscribe = (callback) => {
 };
 
 export function useTheme() {
-  const mode = useSyncExternalStore(subscribe, readMode, () => 'system');
+  const mode = useSyncExternalStore(subscribe, readMode, () => 'light');
   const resolvedTheme = mode === 'system' ? (prefersDark() ? 'dark' : 'light') : mode;
 
   useEffect(() => {

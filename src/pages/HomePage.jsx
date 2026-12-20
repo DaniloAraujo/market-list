@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { useMemo } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import { CategoriesContext } from '@/categories/categories-context';
-import BottomNav from '@/components/BottomNav';
+import AppShell from '@/components/app/AppShell';
 import ImportListsModal from '@/components/modals/ImportListsModal';
 import Logo from '@/components/Logo';
 import { StoreContext } from '@/stores/store-context';
@@ -11,12 +11,6 @@ import { useLocalStore } from '@/stores/useLocalStore';
 
 function Frame({ store, children }) {
   const { limits } = store;
-  const { pathname } = useLocation();
-  const scroller = useRef(null);
-
-  useEffect(() => {
-    scroller.current?.scrollTo(0, 0);
-  }, [pathname]);
 
   const categoriesValue = useMemo(
     () => ({
@@ -31,19 +25,14 @@ function Frame({ store, children }) {
   return (
     <StoreContext.Provider value={store}>
       <CategoriesContext.Provider value={categoriesValue}>
-        <div className="flex h-dvh flex-col">
-          <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <Outlet />
-          </div>
-          <BottomNav pending={store.products.filter((product) => !product.collected).length} />
-        </div>
+        <AppShell store={store} />
         {children}
       </CategoriesContext.Provider>
     </StoreContext.Provider>
   );
 }
 
-function GuestHome() {
+function LocalHome() {
   const store = useLocalStore();
   return <Frame store={store} />;
 }
@@ -57,15 +46,20 @@ function CloudHome({ user }) {
   );
 }
 
-export default function HomePage() {
-  const { status, user } = useAuth();
+export function LoadingScreen() {
+  return (
+    <div className="grid min-h-dvh place-content-center">
+      <Logo title="Carregando" className="h-16 w-16 animate-pulse" />
+    </div>
+  );
+}
 
-  if (status === 'loading') {
-    return (
-      <div className="grid min-h-dvh place-content-center">
-        <Logo title="Carregando" className="h-16 w-16 animate-pulse" />
-      </div>
-    );
-  }
-  return status === 'authed' ? <CloudHome key={user.id} user={user} /> : <GuestHome key="guest" />;
+export default function HomePage() {
+  const { status, user, enabled } = useAuth();
+  const { pathname } = useLocation();
+
+  if (!enabled) return <LocalHome key="local" />;
+  if (status === 'loading') return <LoadingScreen />;
+  if (status !== 'authed') return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
+  return <CloudHome key={user.id} user={user} />;
 }

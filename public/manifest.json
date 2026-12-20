@@ -3,7 +3,7 @@
   "short_name": "Tá na Lista",
   "description": "Listas simples para compras, casa, viagens e o que você precisar.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f8f3ea",

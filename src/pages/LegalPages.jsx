@@ -23,7 +23,7 @@ function LegalLayout({ title, children }) {
 
       <nav className="mt-12 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-6 text-sm text-muted-foreground">
         <Link to="/" className="inline-flex items-center gap-1.5 hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Voltar ao app
+          <ArrowLeft className="h-4 w-4" /> Voltar
         </Link>
         <Link to="/privacidade" className="hover:text-foreground">Política de Privacidade</Link>
         <Link to="/termos" className="hover:text-foreground">Termos de Uso</Link>

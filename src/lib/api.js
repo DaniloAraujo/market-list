@@ -92,5 +92,5 @@ export async function api(path, { method = 'GET', body, token = tokenStorage.get
   return payload;
 }
 
-export const googleLoginUrl = (next = '/') =>
+export const googleLoginUrl = (next = '/app') =>
   `${BASE_URL}/v1/auth/google/start?redirect=${encodeURIComponent(next)}`;

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useCategories } from '@/categories/categories-context';
+import { PageBody, PageHeader } from '@/components/app/PageHeader';
 import CategoryDonut from '@/components/charts/CategoryDonut';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useStore } from '@/stores/store-context';
@@ -89,95 +90,110 @@ export default function ChartsScreen() {
   const sliceTotal = slices.reduce((sum, slice) => sum + slice.value, 0);
   const format = (value) => (activeMetric === 'items' ? `${value}` : formatBRL(value));
 
+  const listPicker = store.ready && currentList && (
+    <Select value={currentList.id} onValueChange={store.selectList}>
+      <SelectTrigger aria-label="Escolher a lista do gráfico" className="w-full sm:w-64">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {lists.map((list) => (
+          <SelectItem key={list.id} value={list.id}>
+            {list.name}
+            {list.role !== 'owner' && list.owner ? ` · de ${list.owner.name}` : ''}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  const progress = stats.count ? Math.round((stats.collected / stats.count) * 100) : 0;
+
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-4 pt-5 sm:pt-10">
-      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Gráficos</h1>
-
-      {!store.ready ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">Carregando suas listas...</p>
-      ) : lists.length === 0 || !currentList ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">Crie uma lista para ver os gráficos dela.</p>
-      ) : (
-        <>
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-muted-foreground">Lista</p>
-            <Select value={currentList.id} onValueChange={store.selectList}>
-              <SelectTrigger aria-label="Escolher a lista do gráfico">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {lists.map((list) => (
-                  <SelectItem key={list.id} value={list.id}>
-                    {list.name}
-                    {list.role !== 'owner' && list.owner ? ` · de ${list.owner.name}` : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {stats.count === 0 ? (
-            <p className="rounded-xl border border-dashed px-4 py-12 text-center text-sm text-muted-foreground">
-              Esta lista ainda não tem itens. Adicione itens para ver o gráfico.
-            </p>
-          ) : (
-            <>
-              {hasValue ? (
-                <section className="space-y-3" aria-label="Valores da lista">
-                  <Stat label="Valor da lista" value={formatBRL(stats.total)} strong />
-                  <div className="grid grid-cols-2 gap-3">
-                    <Stat label="No carrinho" value={formatBRL(stats.inCart)} />
-                    <Stat label="Falta pegar" value={formatBRL(stats.remaining)} />
-                  </div>
-                </section>
-              ) : (
-                <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
-                  Nenhum item desta lista tem valor. Informe o valor unitário nos itens para ver o total aqui.
-                </p>
-              )}
-
-              <section className="space-y-4 rounded-xl border bg-card p-5" aria-label="Itens por categoria">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-display text-base font-semibold tracking-tight">Por categoria</h2>
-                  {hasValue && <MetricToggle value={metric} onChange={setMetric} />}
+    <>
+      <PageHeader title="Gráficos" description="Para onde vai o dinheiro de cada lista." actions={listPicker} actionsClassName="w-full sm:w-auto" />
+      <PageBody className="space-y-6">
+        {!store.ready ? (
+          <p className="py-16 text-center text-sm text-muted-foreground">Carregando suas listas...</p>
+        ) : lists.length === 0 || !currentList ? (
+          <p className="rounded-xl border border-dashed bg-card px-4 py-16 text-center text-sm text-muted-foreground">
+            Crie uma lista para ver os gráficos dela.
+          </p>
+        ) : stats.count === 0 ? (
+          <p className="rounded-xl border border-dashed bg-card px-4 py-16 text-center text-sm text-muted-foreground">
+            Esta lista ainda não tem itens. Adicione itens para ver o gráfico.
+          </p>
+        ) : (
+          <>
+            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo da lista">
+              <Stat label="Valor da lista" value={hasValue ? formatBRL(stats.total) : '—'} strong />
+              <Stat label="No carrinho" value={hasValue ? formatBRL(stats.inCart) : '—'} strong />
+              <Stat label="Falta pegar" value={hasValue ? formatBRL(stats.remaining) : '—'} strong />
+              <div className="min-w-0 rounded-xl border bg-card px-4 py-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">Itens pegos</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">{progress}%</p>
                 </div>
+                <p className="mt-0.5 font-display text-2xl font-semibold tabular-nums">
+                  {stats.collected} <span className="text-base font-medium text-muted-foreground">de {stats.count}</span>
+                </p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-success" style={{ width: `${progress}%` }} />
+                </div>
+              </div>
+            </section>
 
-                {slices.length > 0 ? (
-                  <>
-                    <CategoryDonut
-                      slices={slices}
-                      total={sliceTotal}
-                      centerValue={activeMetric === 'items' ? `${sliceTotal}` : formatBRL(sliceTotal)}
-                      centerLabel={activeMetric === 'items' ? (sliceTotal === 1 ? 'item' : 'itens') : 'em valor'}
-                      label={`Distribuição ${activeMetric === 'items' ? 'de itens' : 'de valor'} por categoria`}
-                    />
-                    <ul className="divide-y">
-                      {slices.map((slice) => (
-                        <li key={slice.key} className="flex items-center gap-3 py-2 text-sm">
-                          <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: slice.color }} />
-                          <span aria-hidden="true">{slice.emoji}</span>
-                          <span className="min-w-0 flex-1 truncate">{slice.label}</span>
-                          <span className="tabular-nums text-muted-foreground">
-                            {Math.round((slice.value / sliceTotal) * 100)}%
-                          </span>
-                          <span className="w-20 text-right font-medium tabular-nums">{format(slice.value)}</span>
+            {!hasValue && (
+              <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+                Nenhum item desta lista tem valor. Informe o valor unitário nos itens para ver os totais em reais.
+              </p>
+            )}
+
+            <section className="rounded-xl border bg-card" aria-label="Itens por categoria">
+              <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+                <div>
+                  <h2 className="font-display text-base font-semibold">Por categoria</h2>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {activeMetric === 'items' ? 'Quantidade de itens' : 'Valor'} em cada categoria da lista.
+                  </p>
+                </div>
+                {hasValue && <MetricToggle value={metric} onChange={setMetric} />}
+              </div>
+
+              {slices.length > 0 ? (
+                <div className="grid items-center gap-8 p-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+                  <CategoryDonut
+                    slices={slices}
+                    total={sliceTotal}
+                    centerValue={activeMetric === 'items' ? `${sliceTotal}` : formatBRL(sliceTotal)}
+                    centerLabel={activeMetric === 'items' ? (sliceTotal === 1 ? 'item' : 'itens') : 'em valor'}
+                    label={`Distribuição ${activeMetric === 'items' ? 'de itens' : 'de valor'} por categoria`}
+                  />
+                  <ul className="space-y-3">
+                    {slices.map((slice) => {
+                      const share = Math.round((slice.value / sliceTotal) * 100);
+                      return (
+                        <li key={slice.key} className="text-sm">
+                          <div className="flex items-center gap-3">
+                            <span aria-hidden="true">{slice.emoji}</span>
+                            <span className="min-w-0 flex-1 truncate font-medium">{slice.label}</span>
+                            <span className="w-12 text-right tabular-nums text-muted-foreground">{share}%</span>
+                            <span className="w-24 text-right font-medium tabular-nums">{format(slice.value)}</span>
+                          </div>
+                          <div className="ml-7 mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+                            <div className="h-full rounded-full" style={{ width: `${share}%`, backgroundColor: slice.color }} />
+                          </div>
                         </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <p className="py-6 text-center text-sm text-muted-foreground">Sem dados para este gráfico.</p>
-                )}
-              </section>
-
-              <section className="grid grid-cols-2 gap-3" aria-label="Progresso">
-                <Stat label="Itens na lista" value={stats.count} />
-                <Stat label="Já pegos" value={`${stats.collected} de ${stats.count}`} />
-              </section>
-            </>
-          )}
-        </>
-      )}
-    </main>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : (
+                <p className="py-10 text-center text-sm text-muted-foreground">Sem dados para este gráfico.</p>
+              )}
+            </section>
+          </>
+        )}
+      </PageBody>
+    </>
   );
 }

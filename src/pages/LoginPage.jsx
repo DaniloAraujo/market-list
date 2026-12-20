@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTurnstile } from '@/hooks/useTurnstile';
 import { api, googleLoginUrl } from '@/lib/api';
+import { APP_HOME, safeNext } from '@/lib/routes';
 
 const GoogleIcon = () => (
   <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
@@ -19,8 +20,6 @@ const GoogleIcon = () => (
     <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8Z" />
   </svg>
 );
-
-const safeNext = (next) => (next && /^\/(?!\/)/.test(next) ? next : '/');
 
 export default function LoginPage() {
   const { status, login } = useAuth();
@@ -54,7 +53,7 @@ export default function LoginPage() {
     setError('');
   };
 
-  const rememberNext = () => pendingNext.set(next === '/' ? null : next);
+  const rememberNext = () => pendingNext.set(next === APP_HOME ? null : next);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -98,7 +97,7 @@ export default function LoginPage() {
 
   if (registeredEmail) {
     return (
-      <AuthShell title="Confirme seu e-mail" footer={<Link to="/" className="underline-offset-4 hover:underline">Continuar sem conta</Link>}>
+      <AuthShell title="Confirme seu e-mail" footer={<Link to="/" className="underline-offset-4 hover:underline">Voltar para a página inicial</Link>}>
         <div className="flex flex-col items-center gap-3 text-center">
           <MailCheck className="h-10 w-10 text-primary" />
           <p className="text-sm">
@@ -138,7 +137,7 @@ export default function LoginPage() {
       }
       footer={
         <Link to="/" className="underline-offset-4 hover:underline">
-          Continuar sem conta
+          Voltar para a página inicial
         </Link>
       }
     >

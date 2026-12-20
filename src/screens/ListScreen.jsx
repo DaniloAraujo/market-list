@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/auth-context';
-import ListSwitcher from '@/components/ListSwitcher';
-import NewListDialog from '@/components/NewListDialog';
+import { useAppShell } from '@/components/app/app-shell-context';
+import ListSummary from '@/components/app/ListSummary';
+import { PageBody, PageHeader } from '@/components/app/PageHeader';
 import ListHeader from '@/components/ListHeader';
 import AddProductForm from '@/components/AddProductForm';
 import ProductList from '@/components/ProductList';
@@ -12,8 +13,6 @@ import ShareDialog from '@/components/ShareDialog';
 import TotalBar from '@/components/TotalBar';
 import { Button } from '@/components/ui/button';
 import ClearCartModal from '@/components/modals/ClearCartModal';
-import DeleteListsModal from '@/components/modals/DeleteListsModal';
-import LoginRequiredModal from '@/components/modals/LoginRequiredModal';
 import { DeleteListModal, LeaveListModal } from '@/components/modals/ListConfirmModals';
 import { api } from '@/lib/api';
 import { useStore } from '@/stores/store-context';
@@ -27,7 +26,8 @@ const celebrate = async () => {
 export default function ListScreen() {
   const store = useStore();
   const { user, enabled: authEnabled } = useAuth();
-  const { owned, shared, currentList, products, limits, mode } = store;
+  const { owned, currentList, products, limits, mode } = store;
+  const { openNewList } = useAppShell();
 
   const role = currentList?.role ?? 'owner';
   const canEdit = role !== 'viewer';
@@ -36,13 +36,24 @@ export default function ListScreen() {
 
   const [editing, setEditing] = useState(null);
   const [clearOpen, setClearOpen] = useState(false);
-  const [deleteListsOpen, setDeleteListsOpen] = useState(false);
-  const [listsToDelete, setListsToDelete] = useState([]);
   const [shareOpen, setShareOpen] = useState(false);
-  const [newListOpen, setNewListOpen] = useState(false);
   const [deleteOneOpen, setDeleteOneOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
-  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (target.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      const selector = event.key === '/' ? 'input[aria-label="Buscar na lista"]' : event.key.toLowerCase() === 'n' ? 'input[aria-label="Nome do produto"]' : null;
+      const field = selector && document.querySelector(selector);
+      if (!field) return;
+      event.preventDefault();
+      field.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const collectedCount = products.filter((p) => p.collected).length;
   const allCollected = products.length > 0 && collectedCount === products.length;
@@ -87,25 +98,6 @@ export default function ListScreen() {
 
   const handleDelete = (product) => withUndo(`${product.name} removido`, () => store.removeProduct(product.id));
 
-  const createBlankList = async () => {
-    try {
-      await store.createList();
-    } catch (error) {
-      toast.error(error.message);
-      throw error;
-    }
-  };
-
-  const createTemplateList = async (template) => {
-    try {
-      await store.createListFromTemplate(template);
-      toast.success(`Lista “${template.name}” criada`);
-    } catch (error) {
-      toast.error(error.message);
-      throw error;
-    }
-  };
-
   const handleDeleteCurrent = async () => {
     const { id, name } = currentList;
     await store.deleteLists([id]);
@@ -123,16 +115,9 @@ export default function ListScreen() {
     }
   };
 
-  const handleDeleteLists = async () => {
-    const count = listsToDelete.length;
-    await store.deleteLists(listsToDelete);
-    setListsToDelete([]);
-    toast(count === 1 ? 'Lista excluída' : `${count} listas excluídas`);
-  };
-
   const handleShare = () => {
     if (!authEnabled) return toast('O compartilhamento estará disponível em breve.');
-    if (!user) return setLoginPromptOpen(true);
+    if (!user) return toast('Entre na sua conta para compartilhar listas.');
     if (currentList) setShareOpen(true);
   };
 
@@ -144,70 +129,78 @@ export default function ListScreen() {
 
   return (
     <>
-      <main className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-4 pt-5 sm:pt-10">
-        {!store.ready ? (
-          <p className="py-16 text-center text-sm text-muted-foreground">Carregando suas listas...</p>
-        ) : !currentList ? (
-          <div className="py-16 text-center">
-            <p className="text-sm text-muted-foreground">Você ainda não tem listas.</p>
-            <Button className="mt-4" onClick={() => setNewListOpen(true)}>
-              Criar minha primeira lista
-            </Button>
-          </div>
-        ) : (
-          <>
-            <ListSwitcher
-              owned={owned}
-              shared={shared}
-              currentId={currentList.id}
-              limits={limits}
-              canDelete={owned.length > (user ? 0 : 1)}
-              onSelect={store.selectList}
-              onCreate={() => setNewListOpen(true)}
-              onDelete={() => setDeleteListsOpen(true)}
-            />
-
-            <ListHeader
-              list={currentList}
-              readOnlyTitle={!isOwner}
-              connection={store.connection}
-              canDelete={isOwner && (mode !== 'local' || owned.findIndex((entry) => entry.id === currentList.id) > 0)}
-              onDelete={() => setDeleteOneOpen(true)}
-              onLeave={() => setLeaveOpen(true)}
-              onRename={store.renameList}
-              onCommit={store.commitListName}
-              onShare={handleShare}
-            />
-
-            <AddProductForm
-              key={`form-${currentList.id}`}
-              onAdd={handleAdd}
-              blockedReason={blockedReason}
-              count={products.length}
-              max={limits?.maxItemsPerList}
-            />
-
-            {products.length > 0 ? (
-              <ProductList
-                key={`items-${currentList.id}`}
-                products={products}
-                readOnly={!canEdit}
-                currentUserId={user?.id}
-                onToggle={store.toggleProduct}
-                onEdit={setEditing}
-                onDelete={handleDelete}
-                onCheckAll={() => withUndo('Todos os itens marcados', () => store.setAllCollected(true))}
-                onUncheckAll={() => withUndo('Todos os itens desmarcados', () => store.setAllCollected(false))}
-                onClearPrices={() => withUndo('Valores removidos', store.clearPrices)}
-                onClear={() => setClearOpen(true)}
+      <main>
+        {currentList && store.ready && (
+          <PageHeader>
+            <div className="min-w-0 flex-1">
+              <ListHeader
+                list={currentList}
+                readOnlyTitle={!isOwner}
+                connection={store.connection}
+                canDelete={isOwner && (mode !== 'local' || owned.findIndex((entry) => entry.id === currentList.id) > 0)}
+                onDelete={() => setDeleteOneOpen(true)}
+                onLeave={() => setLeaveOpen(true)}
+                onRename={store.renameList}
+                onCommit={store.commitListName}
+                onShare={handleShare}
               />
-            ) : (
-              <EmptyState />
-            )}
-
-            <TotalBar products={products} />
-          </>
+            </div>
+          </PageHeader>
         )}
+        <PageBody>
+          {!store.ready ? (
+            <p className="py-16 text-center text-sm text-muted-foreground">Carregando suas listas...</p>
+          ) : !currentList ? (
+            <div className="mx-auto max-w-md rounded-xl border bg-card px-6 py-14 text-center">
+              <h1 className="font-display text-xl font-semibold">Você ainda não tem listas</h1>
+              <p className="mt-2 text-sm text-muted-foreground">Crie uma lista do zero ou comece com um modelo pronto.</p>
+              <Button className="mt-6" onClick={openNewList}>
+                Criar minha primeira lista
+              </Button>
+            </div>
+          ) : (
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+              <div className="min-w-0 space-y-5">
+
+                <div className="rounded-xl border bg-card p-4">
+                  <AddProductForm
+                    key={`form-${currentList.id}`}
+                    onAdd={handleAdd}
+                    blockedReason={blockedReason}
+                    count={products.length}
+                    max={limits?.maxItemsPerList}
+                  />
+                </div>
+
+                {products.length > 0 ? (
+                  <div className="rounded-xl border bg-card p-4 sm:p-5">
+                    <ProductList
+                      key={`items-${currentList.id}`}
+                      products={products}
+                      readOnly={!canEdit}
+                      currentUserId={user?.id}
+                      onToggle={store.toggleProduct}
+                      onEdit={setEditing}
+                      onDelete={handleDelete}
+                      onCheckAll={() => withUndo('Todos os itens marcados', () => store.setAllCollected(true))}
+                      onUncheckAll={() => withUndo('Todos os itens desmarcados', () => store.setAllCollected(false))}
+                      onClearPrices={() => withUndo('Valores removidos', store.clearPrices)}
+                      onClear={() => setClearOpen(true)}
+                    />
+                  </div>
+                ) : (
+                  <EmptyState />
+                )}
+
+                <TotalBar products={products} className="xl:hidden" />
+              </div>
+
+              <aside className="hidden xl:sticky xl:top-8 xl:block">
+                <ListSummary list={currentList} products={products} onShare={handleShare} canEdit={canEdit} />
+              </aside>
+            </div>
+          )}
+        </PageBody>
       </main>
 
       <EditProductDialog product={editing} onSave={store.updateProduct} onClose={() => setEditing(null)} />
@@ -219,16 +212,6 @@ export default function ListScreen() {
         onConfirm={() => withUndo('Lista esvaziada', store.clearProducts)}
       />
 
-      <DeleteListsModal
-        open={deleteListsOpen}
-        onOpenChange={setDeleteListsOpen}
-        lists={owned}
-        lockFirst={mode === 'local'}
-        selected={listsToDelete}
-        onSelectedChange={setListsToDelete}
-        onConfirm={handleDeleteLists}
-      />
-
       <DeleteListModal
         open={deleteOneOpen}
         onOpenChange={setDeleteOneOpen}
@@ -237,15 +220,6 @@ export default function ListScreen() {
       />
 
       <LeaveListModal open={leaveOpen} onOpenChange={setLeaveOpen} list={currentList} onConfirm={handleLeaveCurrent} />
-
-      <NewListDialog
-        open={newListOpen}
-        onOpenChange={setNewListOpen}
-        onBlank={createBlankList}
-        onTemplate={createTemplateList}
-      />
-
-      <LoginRequiredModal open={loginPromptOpen} onOpenChange={setLoginPromptOpen} />
 
       {user && (
         <ShareDialog

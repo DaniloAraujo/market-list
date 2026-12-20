@@ -1,192 +1,218 @@
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Camera, KeyRound, LogIn, LogOut, Mail, Palette, Sparkles, User, UserRound, UserX } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Camera, FileText, KeyRound, ListChecks, LogIn, LogOut, Mail, ShieldCheck, ShoppingBasket, Trash2, User, UserX, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/auth-context';
+import { PageBody, PageHeader } from '@/components/app/PageHeader';
 import Avatar from '@/components/Avatar';
 import DeleteAccountModal from '@/components/modals/DeleteAccountModal';
 import ChangePasswordDialog from '@/components/profile/ChangePasswordDialog';
 import EditNameDialog from '@/components/profile/EditNameDialog';
-import { SettingsGroup, SettingsRow } from '@/components/profile/SettingsList';
-import ThemeToggle from '@/components/ThemeToggle';
+import { SettingsRow } from '@/components/profile/SettingsList';
+import ThemePicker from '@/components/profile/ThemePicker';
+import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import { SITE_STATE } from '@/lib/routes';
+import { useStore } from '@/stores/store-context';
 import { imageToAvatar } from '@/utils/resizeImage';
 
-function ProfileHeader({ user, onUser }) {
+function Card({ title, description, children, className = '' }) {
+  return (
+    <section className={`overflow-hidden rounded-xl border bg-card ${className}`}>
+      <div className="border-b px-5 py-4">
+        <h2 className="font-display text-base font-semibold">{title}</h2>
+        {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Stat({ Icon, label, value, hint }) {
+  return (
+    <div className="flex items-center gap-3 px-6 py-4 lg:py-0">
+      <span className="grid h-10 w-10 shrink-0 place-content-center rounded-lg bg-primary-soft text-accent-foreground">
+        <Icon className="h-5 w-5" />
+      </span>
+      <div>
+        <p className="font-display text-2xl font-semibold leading-none tabular-nums">{value}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {label}
+          {hint && <span className="text-muted-foreground/70"> · {hint}</span>}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function IdentityCard({ user, onUser }) {
+  const store = useStore();
   const inputRef = useRef(null);
   const [busy, setBusy] = useState(false);
 
-  const upload = async (event) => {
+  const stats = useMemo(() => {
+    const all = [...store.owned, ...store.shared];
+    return {
+      lists: store.owned.length,
+      maxLists: store.limits?.maxLists,
+      shared: store.shared.length,
+      items: all.reduce((sum, list) => sum + (list.itemCount ?? 0), 0),
+    };
+  }, [store.owned, store.shared, store.limits]);
+
+  const run = async (action, message) => {
+    setBusy(true);
+    try {
+      onUser(await action());
+      toast.success(message);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const upload = (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    setBusy(true);
-    try {
+    run(async () => {
       const image = await imageToAvatar(file);
-      const { user: updated } = await api('/v1/me/avatar', { method: 'PUT', body: { image } });
-      onUser(updated);
-      toast.success('Foto atualizada.');
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setBusy(false);
-    }
+      return (await api('/v1/me/avatar', { method: 'PUT', body: { image } })).user;
+    }, 'Foto atualizada.');
   };
 
-  const remove = async () => {
-    setBusy(true);
-    try {
-      const { user: updated } = await api('/v1/me/avatar', { method: 'DELETE' });
-      onUser(updated);
-      toast.success('Foto removida.');
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const remove = () => run(async () => (await api('/v1/me/avatar', { method: 'DELETE' })).user, 'Foto removida.');
 
   return (
-    <header className="flex flex-col items-center text-center">
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        disabled={busy}
-        aria-label="Alterar foto de perfil"
-        className="group relative rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
-      >
-        <Avatar user={user} className="h-24 w-24 text-3xl" />
-        <span className="absolute bottom-0 right-0 grid h-8 w-8 place-content-center rounded-full border-2 border-background bg-primary text-primary-foreground transition-transform group-hover:scale-105">
-          <Camera className="h-4 w-4" />
-        </span>
-      </button>
-      <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={upload} />
-
-      <h1 className="mt-4 max-w-full truncate font-display text-2xl font-semibold tracking-tight">{user.name}</h1>
-      <p className="max-w-full truncate text-sm text-muted-foreground">{user.email}</p>
-      {user.avatarUrl && (
+    <section className="grid overflow-hidden rounded-xl border bg-card lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+      <div className="flex flex-wrap items-center gap-5 p-6">
         <button
           type="button"
-          onClick={remove}
+          onClick={() => inputRef.current?.click()}
           disabled={busy}
-          className="mt-2 rounded text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60"
+          aria-label="Alterar foto de perfil"
+          className="group relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60"
         >
-          Remover foto
+          <Avatar user={user} className="h-20 w-20 text-2xl" />
+          <span className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-content-center rounded-full border-2 border-card bg-primary text-primary-foreground transition-transform group-hover:scale-105">
+            <Camera className="h-3.5 w-3.5" />
+          </span>
         </button>
-      )}
-    </header>
-  );
-}
+        <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={upload} />
 
-function AppearanceGroup() {
-  return (
-    <SettingsGroup title="Preferências">
-      <SettingsRow icon={Palette} label="Aparência">
-        <ThemeToggle />
-      </SettingsRow>
-    </SettingsGroup>
-  );
-}
-
-function Footer() {
-  return (
-    <footer className="space-y-3 pt-2 text-center text-xs text-muted-foreground">
-      <p className="flex items-center justify-center gap-1.5">
-        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-        Em breve, novidades por aqui.
-      </p>
-      <p>
-        Para contato, fale conosco via{' '}
-        <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-foreground underline underline-offset-4">
-          e-mail
-        </a>
-        .
-      </p>
-      <p>
-        <Link to="/termos" className="underline-offset-4 hover:underline">
-          Termos de Uso
-        </Link>
-        {' · '}
-        <Link to="/privacidade" className="underline-offset-4 hover:underline">
-          Política de Privacidade
-        </Link>
-      </p>
-      <p>© {new Date().getFullYear()} Tá na Lista. Todos os direitos reservados.</p>
-    </footer>
-  );
-}
-
-function GuestProfile({ authEnabled }) {
-  return (
-    <>
-      <header className="flex flex-col items-center text-center">
-        <span className="grid h-24 w-24 place-content-center rounded-full bg-muted text-muted-foreground">
-          <UserRound className="h-10 w-10" aria-hidden="true" />
-        </span>
-        <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight">Convidado</h1>
-        <p className="text-sm text-muted-foreground">Suas listas ficam salvas só neste aparelho.</p>
-      </header>
-
-      <div className="mt-8 space-y-6">
-        {authEnabled && (
-          <SettingsGroup>
-            <SettingsRow icon={LogIn} label="Entrar ou criar conta" to="/login?next=/perfil" accent />
-          </SettingsGroup>
-        )}
-        {authEnabled && (
-          <p className="-mt-3 px-1 text-xs text-muted-foreground">
-            Com uma conta você guarda as listas na nuvem, usa em qualquer aparelho e compartilha com quem quiser.
-          </p>
-        )}
-        <AppearanceGroup />
-        <Footer />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-display text-2xl font-semibold tracking-tight">{user.name}</h2>
+          <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={busy}>
+              <Camera /> {user.avatarUrl ? 'Trocar foto' : 'Adicionar foto'}
+            </Button>
+            {user.avatarUrl && (
+              <Button variant="ghost" size="sm" onClick={remove} disabled={busy} className="text-muted-foreground">
+                <Trash2 /> Remover
+              </Button>
+            )}
+          </div>
+        </div>
       </div>
-    </>
+
+      <div className="grid border-t sm:grid-cols-3 sm:divide-x lg:h-full lg:border-l lg:border-t-0 lg:py-6">
+        <Stat Icon={ListChecks} label="Minhas listas" value={stats.lists} hint={stats.maxLists ? `de ${stats.maxLists}` : null} />
+        <Stat Icon={Users} label="Compartilhadas comigo" value={stats.shared} />
+        <Stat Icon={ShoppingBasket} label="Itens no total" value={stats.items} />
+      </div>
+    </section>
   );
 }
 
 function AccountProfile({ user, onUser }) {
   const { logout, deleteAccount } = useAuth();
+  const navigate = useNavigate();
   const [nameOpen, setNameOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const handleLogout = async () => {
+    navigate('/', { state: SITE_STATE });
     await logout();
     toast('Você saiu da conta.');
   };
 
   const handleDelete = async (confirmEmail) => {
     await deleteAccount(confirmEmail);
+    navigate('/', { state: SITE_STATE });
     toast('Conta excluída. Você pode reativá-la cadastrando o mesmo e-mail.');
   };
 
   return (
     <>
-      <ProfileHeader user={user} onUser={onUser} />
+      <PageHeader
+        title="Meu perfil"
+        description="Gerencie sua conta, a aparência do app e sua privacidade."
+        actions={
+          <Button variant="outline" onClick={handleLogout} aria-label="Sair da conta" className="max-sm:h-9 max-sm:w-9 max-sm:px-0">
+            <LogOut /> <span className="hidden sm:inline">Sair da conta</span>
+          </Button>
+        }
+      />
 
-      <div className="mt-8 space-y-6">
-        <SettingsGroup title="Conta">
-          <SettingsRow icon={User} label="Nome" value={user.name} onClick={() => setNameOpen(true)} />
-          <SettingsRow icon={Mail} label="E-mail" value={user.email} />
-          <SettingsRow
-            icon={KeyRound}
-            label="Senha"
-            value={user.hasPassword ? '••••••••' : 'Não definida'}
-            onClick={() => setPasswordOpen(true)}
-          />
-        </SettingsGroup>
+      <PageBody className="space-y-6">
+        <IdentityCard user={user} onUser={onUser} />
 
-        <AppearanceGroup />
+        <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+          <Card title="Conta" description="Seus dados de acesso.">
+            <div className="divide-y">
+              <SettingsRow icon={User} label="Nome" value={user.name} onClick={() => setNameOpen(true)} />
+              <SettingsRow icon={Mail} label="E-mail" value={user.email} />
+              <SettingsRow
+                icon={KeyRound}
+                label="Senha"
+                value={user.hasPassword ? '••••••••' : 'Não definida'}
+                onClick={() => setPasswordOpen(true)}
+              />
+            </div>
+          </Card>
 
-        <SettingsGroup>
-          <SettingsRow icon={LogOut} label="Sair" onClick={handleLogout} chevron={false} />
-          <SettingsRow icon={UserX} label="Excluir conta" onClick={() => setDeleteOpen(true)} destructive chevron={false} />
-        </SettingsGroup>
+          <Card title="Aparência" description="Escolha o tema do app.">
+            <div className="p-5">
+              <ThemePicker />
+            </div>
+          </Card>
 
-        <Footer />
-      </div>
+          <Card title="Ajuda e privacidade" description="Fale com a gente ou leia nossos termos." className="lg:col-span-2 2xl:col-span-1">
+            <div className="divide-y">
+              <SettingsRow icon={Mail} label="Fale com a gente" value={CONTACT_EMAIL} href={`mailto:${CONTACT_EMAIL}`} />
+              <SettingsRow icon={FileText} label="Termos de Uso" to="/termos" />
+              <SettingsRow icon={ShieldCheck} label="Política de Privacidade" to="/privacidade" />
+            </div>
+          </Card>
+        </div>
+
+        <section className="flex flex-col gap-4 rounded-xl border border-destructive/30 bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-content-center rounded-lg bg-destructive/10 text-destructive">
+              <UserX className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="font-display text-base font-semibold">Excluir conta</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                A conta é desativada e suas listas ficam guardadas. Para reativar, cadastre o mesmo e-mail de novo.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10"
+            onClick={() => setDeleteOpen(true)}
+          >
+            Excluir conta
+          </Button>
+        </section>
+
+        <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} Tá na Lista. Todos os direitos reservados.</p>
+      </PageBody>
 
       <EditNameDialog open={nameOpen} onOpenChange={setNameOpen} user={user} onUser={onUser} />
       <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} user={user} onUser={onUser} />
@@ -195,12 +221,27 @@ function AccountProfile({ user, onUser }) {
   );
 }
 
+function LocalProfile({ authEnabled }) {
+  return (
+    <>
+      <PageHeader title="Perfil" description="Suas listas ficam salvas só neste aparelho." />
+      <PageBody className="grid gap-6 lg:grid-cols-2">
+        {authEnabled && (
+          <Card title="Conta" description="Guarde as listas na nuvem e compartilhe com quem quiser.">
+            <SettingsRow icon={LogIn} label="Entrar ou criar conta" to="/login?next=/app/perfil" accent />
+          </Card>
+        )}
+        <Card title="Aparência" description="Escolha o tema do app.">
+          <div className="p-5">
+            <ThemePicker />
+          </div>
+        </Card>
+      </PageBody>
+    </>
+  );
+}
+
 export default function ProfileScreen() {
   const { user, updateUser, enabled } = useAuth();
-
-  return (
-    <main className="mx-auto w-full max-w-lg px-4 pb-6 pt-8 sm:pt-12">
-      {user ? <AccountProfile user={user} onUser={updateUser} /> : <GuestProfile authEnabled={enabled} />}
-    </main>
-  );
+  return user ? <AccountProfile user={user} onUser={updateUser} /> : <LocalProfile authEnabled={enabled} />;
 }

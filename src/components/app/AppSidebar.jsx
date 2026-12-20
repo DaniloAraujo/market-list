@@ -1,0 +1,197 @@
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { ChartPie, Eye, Globe, ListChecks, LogOut, MoreVertical, Pencil, Plus, UserRound } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '@/auth/auth-context';
+import Avatar from '@/components/Avatar';
+import Logo from '@/components/Logo';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { APP_HOME, SITE_STATE } from '@/lib/routes';
+import { cn } from '@/lib/utils';
+
+const NAV = [
+  { to: APP_HOME, end: true, label: 'Listas', Icon: ListChecks },
+  { to: `${APP_HOME}/graficos`, label: 'Gráficos', Icon: ChartPie },
+  { to: `${APP_HOME}/perfil`, label: 'Perfil', Icon: UserRound },
+];
+
+function NavItem({ to, end, label, Icon, badge, onNavigate }) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(
+          'flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          isActive ? 'bg-primary-soft text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+        )
+      }
+    >
+      <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+      <span className="flex-1 truncate">{label}</span>
+      {badge > 0 && (
+        <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-semibold leading-5 text-primary-foreground">
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
+    </NavLink>
+  );
+}
+
+function ListItem({ list, active, onSelect }) {
+  const RoleIcon = list.role === 'viewer' ? Eye : list.role === 'editor' ? Pencil : null;
+  const pending = Math.max(0, (list.itemCount ?? 0) - (list.collectedCount ?? 0));
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(list.id)}
+      aria-current={active ? 'true' : undefined}
+      title={list.role !== 'owner' && list.owner ? `Compartilhada por ${list.owner.name}` : list.name}
+      className={cn(
+        'flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        active ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+      )}
+    >
+      <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0 rounded-full', active ? 'bg-primary' : 'bg-border')} />
+      <span className="min-w-0 flex-1 truncate">{list.name}</span>
+      {RoleIcon && <RoleIcon className="h-3.5 w-3.5 shrink-0" aria-label={list.role === 'viewer' ? 'Somente leitura' : 'Pode editar'} />}
+      {pending > 0 && <span className="text-xs tabular-nums text-muted-foreground">{pending}</span>}
+    </button>
+  );
+}
+
+function ListGroup({ title, lists, currentId, onSelect, action }) {
+  return (
+    <section className="space-y-1">
+      <div className="flex h-7 items-center justify-between px-3">
+        <h2 className="font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
+        {action}
+      </div>
+      {lists.map((list) => (
+        <ListItem key={list.id} list={list} active={list.id === currentId} onSelect={onSelect} />
+      ))}
+    </section>
+  );
+}
+
+function UserMenu({ onNavigate }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  if (!user) return null;
+
+  const handleLogout = async () => {
+    onNavigate?.();
+    navigate('/', { state: SITE_STATE });
+    await logout();
+    toast('Você saiu da conta.');
+  };
+
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <Avatar user={user} className="h-8 w-8 text-sm" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{user.name}</span>
+            <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+          </span>
+          <MoreVertical className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" className="w-56">
+        <DropdownMenuItem asChild>
+          <Link to={`${APP_HOME}/perfil`} onClick={onNavigate}>
+            <UserRound /> Meu perfil
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/" state={SITE_STATE} onClick={onNavigate}>
+            <Globe /> Página inicial
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem destructive onSelect={handleLogout}>
+          <LogOut /> Sair
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export default function AppSidebar({ store, onNewList, onNavigate }) {
+  const { owned, shared, currentList, limits } = store;
+  const pending = store.products.filter((product) => !product.collected).length;
+  const full = limits && owned.length >= limits.maxLists;
+
+  const select = (id) => {
+    store.selectList(id);
+    onNavigate?.();
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <Link
+        to="/"
+        state={SITE_STATE}
+        onClick={onNavigate}
+        className="flex h-16 shrink-0 items-center gap-2.5 px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+      >
+        <Logo className="h-8 w-8" />
+        <span className="font-display text-lg font-semibold tracking-tight">Tá na Lista</span>
+      </Link>
+
+      <nav aria-label="Principal" className="space-y-0.5 px-3">
+        {NAV.map((item) => (
+          <NavItem key={item.to} {...item} badge={item.end ? pending : 0} onNavigate={onNavigate} />
+        ))}
+      </nav>
+
+      <div className="mt-6 min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+        {store.ready && (
+          <>
+            <ListGroup
+              title="Minhas listas"
+              lists={owned}
+              currentId={currentList?.id}
+              onSelect={select}
+              action={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="-mr-2 h-7 w-7 text-muted-foreground"
+                  onClick={onNewList}
+                  disabled={full}
+                  aria-label="Nova lista"
+                  title={full ? `Limite de ${limits.maxLists} listas atingido` : 'Nova lista'}
+                >
+                  <Plus />
+                </Button>
+              }
+            />
+            {owned.length === 0 && (
+              <button
+                type="button"
+                onClick={onNewList}
+                className="flex h-9 w-full items-center gap-2 rounded-lg border border-dashed px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Plus className="h-4 w-4" /> Criar uma lista
+              </button>
+            )}
+            {full && <p className="px-3 text-xs text-muted-foreground">Limite de {limits.maxLists} listas atingido.</p>}
+            {shared.length > 0 && <ListGroup title="Compartilhadas comigo" lists={shared} currentId={currentList?.id} onSelect={select} />}
+          </>
+        )}
+      </div>
+
+      <div className="shrink-0 border-t p-3">
+        <UserMenu onNavigate={onNavigate} />
+      </div>
+    </div>
+  );
+}

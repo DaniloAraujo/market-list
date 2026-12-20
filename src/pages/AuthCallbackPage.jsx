@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/auth/auth-context';
 import { pendingNext } from '@/auth/pending-next';
 import AuthShell from '@/components/AuthShell';
+import { safeNext } from '@/lib/routes';
 import { Button } from '@/components/ui/button';
 
 export default function AuthCallbackPage() {
@@ -23,7 +24,7 @@ export default function AuthCallbackPage() {
     exchangeCode(code)
       .then(() => {
         pendingNext.clear();
-        navigate(next && /^\/(?!\/)/.test(next) ? next : '/', { replace: true });
+        navigate(safeNext(next), { replace: true });
       })
       .catch((err) => setExchangeError(err.message));
   }, [code, params, exchangeCode, navigate]);

@@ -7,6 +7,7 @@ import { pendingNext } from '@/auth/pending-next';
 import AuthShell from '@/components/AuthShell';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
+import { APP_HOME } from '@/lib/routes';
 
 const ROLE_TEXT = {
   viewer: { label: 'somente ler', Icon: Eye },
@@ -42,7 +43,7 @@ export default function InvitePage() {
       } catch {
       }
       toast.success(`Você entrou na lista "${list.name}"`);
-      navigate('/', { replace: true });
+      navigate(APP_HOME, { replace: true });
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -55,7 +56,7 @@ export default function InvitePage() {
         <div className="space-y-4">
           <p className="text-sm">{error}</p>
           <Button asChild variant="outline" className="w-full">
-            <Link to="/">Ir para minhas listas</Link>
+            <Link to={APP_HOME}>Ir para minhas listas</Link>
           </Button>
         </div>
       </AuthShell>
