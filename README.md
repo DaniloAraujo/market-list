@@ -51,6 +51,13 @@ cp .env.example .env.local   # or use the default in .env.development (http://lo
 - When a user signs in for the first time, the app offers to import the lists saved in the browser
   (respecting the account limits).
 
+## Monitoring (New Relic)
+
+Front-end errors, page loads and API calls go to New Relic Browser (`@newrelic/browser-agent`) only when all of
+`VITE_NEW_RELIC_ACCOUNT_ID`, `VITE_NEW_RELIC_AGENT_ID`, `VITE_NEW_RELIC_BROWSER_KEY` and `VITE_NEW_RELIC_APPLICATION_ID`
+(plus the optional `VITE_NEW_RELIC_TRUST_KEY`) are set in Vercel (Production). Session replay is off, and tokens,
+codes, invite links and e-mails are masked in URLs. Without them nothing is loaded.
+
 ## Getting Started
 
 ### Prerequisites
