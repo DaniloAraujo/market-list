@@ -5,6 +5,9 @@ import { fileURLToPath } from "url";
 
 export default defineConfig({
   plugins: [react(), tsconfigPaths()],
+  build: {
+    sourcemap: "hidden",
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{js,jsx}"],
