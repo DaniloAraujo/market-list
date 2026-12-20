@@ -237,8 +237,9 @@ export function useCloudStore(user) {
           body: toApiFields({ ...product, category: product.category || 'outros' }),
         });
         upsert(listId, toProduct(item));
+        return true;
       } catch (error) {
-        if (handleUpgradeError(error)) return;
+        if (handleUpgradeError(error)) return false;
         throw error;
       }
     },

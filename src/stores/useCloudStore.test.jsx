@@ -186,3 +186,66 @@ describe('uso sem internet', () => {
     expect(localStorage.getItem('cloud:snapshot:u1')).toBeNull();
   });
 });
+
+describe('plano vencido', () => {
+  const LOCKED_LIST = { ...LIST, id: 'l2', name: 'Churrasco', locked: true };
+
+  function setupLocked({ onDelete, onAction } = {}) {
+    api.mockImplementation((path, options = {}) => {
+      const method = options.method ?? 'GET';
+      if (path === '/v1/lists') {
+        return Promise.resolve({ owned: [LIST, LOCKED_LIST], shared: [], limits: { plan: 'free', maxLists: 1, maxItemsPerList: 1 } });
+      }
+      if (path === '/v1/lists/l1' && method === 'GET') {
+        return Promise.resolve({
+          list: LIST,
+          items: [apiItem({ unitPriceCents: 500 }), apiItem({ id: 'i2', name: 'Feijão', unitPriceCents: 900, locked: true })],
+          categories: [],
+        });
+      }
+      if (method === 'DELETE') return onDelete?.(path) ?? Promise.resolve(null);
+      if (path.endsWith('/items/actions')) return onAction(path, options);
+      return Promise.resolve({});
+    });
+  }
+
+  it('separa os itens bloqueados: ficam fora da lista principal e das contagens', async () => {
+    setupLocked();
+    const hook = await mountStore();
+    expect(hook.result.current.products.map((p) => p.name)).toEqual(['Arroz']);
+    expect(hook.result.current.lockedProducts.map((p) => p.name)).toEqual(['Feijão']);
+    expect(hook.result.current.currentList.itemCount).toBe(1);
+  });
+
+  it('não abre uma lista bloqueada e pede para ver os planos', async () => {
+    setupLocked();
+    const { onUpgradeRequest } = await import('@/lib/upgrade');
+    const seen = [];
+    const stop = onUpgradeRequest((reason) => seen.push(reason.code));
+    const hook = await mountStore();
+    act(() => hook.result.current.selectList('l2'));
+    expect(hook.result.current.currentList.id).toBe('l1');
+    act(() => hook.result.current.toggleProduct('i2'));
+    stop();
+    expect(seen).toEqual(['LIST_LOCKED', 'ITEM_LOCKED']);
+  });
+
+  it('ações em massa e desfazer não mexem nos itens bloqueados', async () => {
+    const deleted = [];
+    setupLocked({
+      onDelete: (path) => {
+        deleted.push(path);
+        return Promise.resolve(null);
+      },
+      onAction: () => new Promise(() => {}),
+    });
+    const hook = await mountStore();
+    act(() => {
+      hook.result.current.setAllCollected(true);
+    });
+    expect(hook.result.current.products[0].collected).toBe(true);
+    expect(hook.result.current.lockedProducts[0].collected).toBe(false);
+    await act(async () => hook.result.current.restoreProducts([]));
+    expect(deleted).toEqual(['/v1/lists/l1/items/i1']);
+  });
+});

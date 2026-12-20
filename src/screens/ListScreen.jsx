@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import { useAppShell } from '@/components/app/app-shell-context';
 import ListSummary from '@/components/app/ListSummary';
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import ClearCartModal from '@/components/modals/ClearCartModal';
 import { DeleteListModal, LeaveListModal } from '@/components/modals/ListConfirmModals';
 import { api } from '@/lib/api';
+import { APP_HOME } from '@/lib/routes';
 import { useStore } from '@/stores/store-context';
 
 const celebrate = async () => {
@@ -88,7 +90,8 @@ export default function ListScreen() {
 
   const handleAdd = async (product) => {
     try {
-      await store.addProduct(product);
+      const added = await store.addProduct(product);
+      if (added === false) return false;
       toast.success(`${product.name.trim()} adicionado`, { duration: 1800 });
       return true;
     } catch (error) {
@@ -125,7 +128,20 @@ export default function ListScreen() {
   const blockedReason = !canEdit
     ? `Você tem acesso somente para leitura nesta lista. Só ${currentList?.owner?.name ?? 'o dono'} pode permitir edições.`
     : listFull
-      ? `Esta lista atingiu o limite de ${limits.maxItemsPerList} itens. Remova algum item para adicionar outro.`
+      ? (
+          <span>
+            Esta lista atingiu o limite de {limits.maxItemsPerList} itens. Remova algum item para adicionar outro
+            {mode === 'cloud' && limits.plan !== 'premium' && (
+              <>
+                {' '}ou{' '}
+                <Link to={`${APP_HOME}/planos`} className="font-medium text-foreground underline underline-offset-2">
+                  veja os planos
+                </Link>
+              </>
+            )}
+            .
+          </span>
+        )
       : null;
 
   return (
