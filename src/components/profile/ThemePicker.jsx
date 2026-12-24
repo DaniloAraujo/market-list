@@ -1,5 +1,6 @@
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
+import { moveRadio } from '@/lib/radioKeys';
 import { cn } from '@/lib/utils';
 
 const OPTIONS = [
@@ -12,7 +13,7 @@ export default function ThemePicker() {
   const { mode, setMode } = useTheme();
 
   return (
-    <div role="radiogroup" aria-label="Tema" className="grid grid-cols-3 gap-3">
+    <div role="radiogroup" onKeyDown={moveRadio} aria-label="Tema" className="grid grid-cols-3 gap-3">
       {OPTIONS.map(({ value, label, Icon, preview, bar, line }) => {
         const active = mode === value;
         return (

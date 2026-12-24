@@ -82,7 +82,7 @@ const CategorySelect = forwardRef(({ value, onValueChange, placeholder = 'Seleci
       <button
         type="button"
         onClick={() => setDialogOpen(true)}
-        className="rounded text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="min-h-10 rounded lg:min-h-6 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         {custom.length > 0 ? 'Criar ou remover categorias' : 'Criar categoria'}
       </button>

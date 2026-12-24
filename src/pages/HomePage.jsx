@@ -59,11 +59,12 @@ export function LoadingScreen() {
 }
 
 export default function HomePage() {
-  const { status, user, enabled } = useAuth();
-  const { pathname } = useLocation();
+  const { status, user, enabled, signedOut } = useAuth();
+  const { pathname, search } = useLocation();
 
   if (!enabled) return <LocalHome key="local" />;
   if (status === 'loading') return <LoadingScreen />;
-  if (status !== 'authed') return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
+  if (signedOut) return <Navigate to="/" replace />;
+  if (status !== 'authed') return <Navigate to={`/login?next=${encodeURIComponent(`${pathname}${search}`)}`} replace />;
   return <CloudHome key={user.id} user={user} />;
 }

@@ -16,7 +16,10 @@ export default function QuantityStepper({ value, onChange, unit = 'un', classNam
   const handleChange = (e) => {
     if (weight) {
       const text = e.target.value.replace(/[^\d.,]/g, '');
-      if (/^\d{0,3}([.,]\d{0,2})?$/.test(text)) setDraft(text);
+      if (!/^\d{0,3}([.,]\d{0,2})?$/.test(text)) return;
+      setDraft(text);
+      const parsed = parseFloat(text.replace(',', '.'));
+      if (parsed > 0) onChange(kgToQuarters(parsed));
       return;
     }
     const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
@@ -25,13 +28,12 @@ export default function QuantityStepper({ value, onChange, unit = 'un', classNam
 
   const handleFocus = (e) => {
     if (weight) setDraft(quartersToKgText(Number(value) || MIN));
-    e.target.select();
+    const input = e.target;
+    requestAnimationFrame(() => input.select());
   };
 
   const handleBlur = () => {
     if (weight) {
-      const parsed = parseFloat((draft ?? '').replace(',', '.'));
-      if (!Number.isNaN(parsed) && parsed > 0) onChange(kgToQuarters(parsed));
       setDraft(null);
       return;
     }
@@ -41,7 +43,7 @@ export default function QuantityStepper({ value, onChange, unit = 'un', classNam
   const shown = weight ? (draft ?? formatKg(Number(value) || MIN)) : value;
 
   const buttonClass =
-    'grid h-full w-9 shrink-0 place-content-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:bg-muted';
+    'grid h-full w-10 shrink-0 place-content-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:bg-muted';
 
   return (
     <div

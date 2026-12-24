@@ -1,6 +1,6 @@
-import { Eye, LogOut, MoreHorizontal, Pencil, Share2, Trash2, Users } from 'lucide-react';
+import { ClipboardCopy, CopyPlus, Eye, LogOut, MessageCircle, MoreHorizontal, Pencil, Share2, Target, Trash2, Users, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 const CONNECTION = {
@@ -9,7 +9,7 @@ const CONNECTION = {
   offline: { label: 'Sem conexão. Tentando reconectar...', dot: 'bg-destructive' },
 };
 
-export default function ListHeader({ list, readOnlyTitle, connection, canDelete, onRename, onCommit, onShare, onDelete, onLeave }) {
+export default function ListHeader({ list, readOnlyTitle, connection, canDelete, canEdit, onRename, onCommit, onShare, onDelete, onLeave, onDuplicate, onWhatsApp, onCopy, onBudget }) {
   const name = list?.name ?? '';
   const guest = list && list.role !== 'owner';
   const sharedWith = list?.role === 'owner' ? (list.memberCount ?? 0) : 0;
@@ -28,7 +28,7 @@ export default function ListHeader({ list, readOnlyTitle, connection, canDelete,
           placeholder="Nome da lista"
           aria-label="Nome da lista"
           className={cn(
-            '-mx-2 min-w-0 flex-1 truncate rounded-lg bg-transparent px-2 py-1 font-display text-2xl font-semibold tracking-tight outline-none transition-colors placeholder:text-muted-foreground/60 sm:text-3xl',
+            '-mx-2 min-w-0 flex-1 truncate rounded-lg bg-transparent px-2 py-1 font-display text-xl min-[360px]:text-2xl font-semibold tracking-tight outline-none transition-colors placeholder:text-muted-foreground sm:text-3xl',
             !readOnlyTitle && 'hover:bg-muted/60 focus-visible:bg-muted/60'
           )}
         />
@@ -38,30 +38,53 @@ export default function ListHeader({ list, readOnlyTitle, connection, canDelete,
             <span className="sr-only">{status.label}</span>
           </span>
         )}
-        <Button variant="outline" size="sm" onClick={onShare} className="shrink-0" aria-label="Compartilhar lista">
+        <Button variant="outline" onClick={onShare} className="shrink-0 max-sm:w-10 max-sm:px-0 lg:h-9" aria-label="Compartilhar lista">
           <Share2 /> <span className="hidden sm:inline">Compartilhar</span>
         </Button>
-        {(guest || canDelete) && (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon-sm" className="shrink-0" aria-label="Opções da lista">
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {guest ? (
-                <DropdownMenuItem destructive onSelect={onLeave}>
-                  <LogOut /> Sair desta lista
-                </DropdownMenuItem>
-              ) : (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" className="shrink-0 lg:h-9 lg:w-9" aria-label="Opções da lista">
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onWhatsApp}>
+              <MessageCircle /> Enviar por WhatsApp
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onCopy}>
+              <ClipboardCopy /> Copiar como texto
+            </DropdownMenuItem>
+            {canEdit && (
+              <DropdownMenuItem onSelect={onBudget}>
+                <Target /> {list.budgetCents ? 'Alterar orçamento' : 'Definir orçamento'}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={onDuplicate}>
+              <CopyPlus /> Duplicar lista
+            </DropdownMenuItem>
+            {(guest || canDelete) && <DropdownMenuSeparator />}
+            {guest ? (
+              <DropdownMenuItem destructive onSelect={onLeave}>
+                <LogOut /> Sair desta lista
+              </DropdownMenuItem>
+            ) : (
+              canDelete && (
                 <DropdownMenuItem destructive onSelect={onDelete}>
                   <Trash2 /> Excluir esta lista
                 </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+              )
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
+
+      <h1 className="sr-only">{name || 'Lista sem nome'}</h1>
+
+      {connection === 'offline' && (
+        <p className="flex items-center gap-1.5 text-xs font-medium text-destructive">
+          <WifiOff className="h-3.5 w-3.5" aria-hidden="true" /> Sem conexão. Você está vendo a última versão salva.
+        </p>
+      )}
 
       {sharedWith > 0 && (
         <button

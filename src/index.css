@@ -14,7 +14,7 @@
     --card-foreground: 226 45% 14%;
     --popover: 0 0% 100%;
     --popover-foreground: 226 45% 14%;
-    --primary: 20 90% 45%;
+    --primary: 20 90% 41%;
     --primary-foreground: 0 0% 100%;
     --primary-soft: 28 90% 93%;
     --secondary: 226 30% 94%;
@@ -23,7 +23,7 @@
     --muted-foreground: 226 15% 38%;
     --accent: 24 90% 94%;
     --accent-foreground: 18 80% 30%;
-    --success: 152 60% 30%;
+    --success: 152 62% 26%;
     --success-foreground: 0 0% 100%;
     --success-soft: 150 35% 93%;
     --destructive: 0 72% 46%;
@@ -55,7 +55,7 @@
     --success: 152 55% 52%;
     --success-foreground: 226 45% 10%;
     --success-soft: 152 35% 16%;
-    --destructive: 0 75% 62%;
+    --destructive: 0 85% 71%;
     --destructive-foreground: 226 45% 10%;
     --border: 222 9% 28%;
     --input: 222 8% 36%;

@@ -69,13 +69,13 @@ export default function AuthProvider({ children }) {
     } catch {
     }
     tokenStorage.clear();
-    setState({ status: 'guest', user: null });
+    setState({ status: 'guest', user: null, signedOut: true });
   }, []);
 
   const deleteAccount = useCallback(async (confirmEmail) => {
     await api('/v1/me', { method: 'DELETE', body: { confirmEmail } });
     tokenStorage.clear();
-    setState({ status: 'guest', user: null });
+    setState({ status: 'guest', user: null, signedOut: true });
   }, []);
 
   const updateUser = useCallback((user) => {

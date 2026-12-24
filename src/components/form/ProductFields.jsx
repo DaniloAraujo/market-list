@@ -31,8 +31,8 @@ export function DetailFields({ values, onChange, compact = false }) {
   const unit = values.unit ?? 'un';
 
   return (
-    <div className={cn('grid grid-cols-2 gap-3 [&>*]:min-w-0', !compact && 'md:grid-cols-[1.3fr_1fr_1fr]')}>
-      <Field label="Categoria" tallLabel className={cn('col-span-2', !compact && 'md:col-span-1')}>
+    <div className={cn('grid gap-3 max-md:items-end min-[360px]:grid-cols-2 [&>*]:min-w-0', !compact && 'md:grid-cols-[1.3fr_1fr_1fr]')}>
+      <Field label="Categoria" tallLabel className={cn('min-[360px]:col-span-2', !compact && 'md:col-span-1')}>
         <CategorySelect value={values.category} onValueChange={(category) => onChange({ category })} />
       </Field>
       <Field
@@ -53,7 +53,7 @@ export function DetailFields({ values, onChange, compact = false }) {
         label="Observação"
         optional
         hint={`${(values.note ?? '').length}/${NOTE_MAX}`}
-        className={cn('col-span-2', !compact && 'md:col-span-3')}
+        className={cn('min-[360px]:col-span-2', !compact && 'md:col-span-3')}
       >
         <Textarea
           value={values.note ?? ''}

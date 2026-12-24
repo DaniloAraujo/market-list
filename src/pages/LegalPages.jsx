@@ -1,11 +1,19 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import Logo from '@/components/Logo';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import { PLAN_FEATURES, TRIAL_DAYS } from '@/lib/plans';
 
-const UPDATED_AT = '20 de dezembro de 2026';
+const UPDATED_AT = '24 de dezembro de 2026';
+
+const limits = ({ ownLists, sharedLists, items }) =>
+  `${ownLists} ${ownLists === 1 ? 'lista própria' : 'listas próprias'}, ${sharedLists} ${sharedLists === 1 ? 'compartilhada' : 'compartilhadas'} e até ${items} itens por lista`;
 
 function LegalLayout({ title, children }) {
+  usePageTitle(title);
+  const navigate = useNavigate();
+  const back = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/'));
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10">
       <Link
@@ -22,9 +30,9 @@ function LegalLayout({ title, children }) {
       <div className="mt-8 space-y-8 text-[15px] leading-relaxed">{children}</div>
 
       <nav className="mt-12 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-6 text-sm text-muted-foreground">
-        <Link to="/" className="inline-flex items-center gap-1.5 hover:text-foreground">
+        <button type="button" onClick={back} className="inline-flex min-h-10 items-center gap-1.5 hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Voltar
-        </Link>
+        </button>
         <Link to="/privacidade" className="hover:text-foreground">Política de Privacidade</Link>
         <Link to="/termos" className="hover:text-foreground">Termos de Uso</Link>
       </nav>
@@ -59,10 +67,10 @@ export function PrivacyPage() {
         </p>
       </Section>
 
-      <Section title="2. Usar sem conta">
+      <Section title="2. Visitar sem conta">
         <p>
-          Sem login, suas listas ficam <strong>somente no seu navegador</strong> (armazenamento local). Nada disso é
-          enviado aos nossos servidores. Se você limpar os dados do navegador, as listas se perdem.
+          Para usar o Tá na Lista é preciso ter uma conta. Você pode visitar a página inicial e ler estes textos sem se
+          identificar.
         </p>
       </Section>
 
@@ -71,6 +79,8 @@ export function PrivacyPage() {
           <li><strong>Dados da conta:</strong> nome, e-mail e, se você entrar com o Google, o identificador da sua conta Google e a foto de perfil.</li>
           <li><strong>Senha:</strong> se você usa e-mail e senha, guardamos apenas um <em>hash</em> da senha (nunca a senha em si).</li>
           <li><strong>Suas listas:</strong> nome das listas e dos produtos, categoria, quantidade, valor, se o item foi marcado, e quem criou e editou cada item.</li>
+          <li><strong>Histórico de compras:</strong> quando você finaliza uma compra, guardamos os itens, os preços informados, o total, a data e o nome do local, se você escrever. Usamos isso para mostrar seus gastos e o último preço pago.</li>
+          <li><strong>Plano e pagamento:</strong> se você assinar, guardamos o plano, as datas, a situação do pagamento e o seu CPF ou CNPJ, exigido para emitir a cobrança. <strong>Não recebemos nem guardamos os dados do seu cartão.</strong></li>
           <li><strong>Compartilhamento:</strong> quem tem acesso a cada lista e com qual permissão (somente leitura ou edição), e os convites criados.</li>
           <li><strong>Segurança:</strong> sessões de login (guardamos o hash do token e o navegador usado), e o endereço IP por até 24 horas para limitar tentativas abusivas.</li>
           <li><strong>E-mails do serviço:</strong> enviamos mensagens de confirmação de cadastro, recuperação de senha e reativação de conta.</li>
@@ -107,6 +117,8 @@ export function PrivacyPage() {
           <li><strong>Cloudflare</strong> (hospedagem da API e banco de dados);</li>
           <li><strong>Vercel</strong> (hospedagem do site);</li>
           <li><strong>Resend</strong> (envio de e-mails);</li>
+          <li><strong>Asaas</strong> (cobrança dos planos: recebe seu nome, e-mail e CPF ou CNPJ, apenas se você assinar);</li>
+          <li><strong>New Relic</strong> (monitoramento de erros e desempenho do site e da API);</li>
           <li><strong>Google</strong> (apenas se você escolher entrar com a conta Google).</li>
         </List>
         <p>
@@ -119,7 +131,7 @@ export function PrivacyPage() {
       <Section title="7. Armazenamento no seu navegador">
         <p>
           Não usamos cookies de rastreamento. Guardamos no armazenamento local do navegador apenas o necessário para
-          o app funcionar: sua sessão de login, suas listas no modo sem conta, o tema (claro/escuro) e preferências de
+          o app funcionar: sua sessão de login, uma cópia das suas listas para abrir sem internet, o tema (claro/escuro) e preferências de
           interface.
         </p>
       </Section>
@@ -136,6 +148,7 @@ export function PrivacyPage() {
             Se você quiser que seus dados sejam <strong>apagados definitivamente</strong>, peça pelo e-mail acima. Atenderemos
             em prazo razoável, respeitando eventuais obrigações legais.
           </li>
+          <li>Registros de cobrança podem ser mantidos pelo prazo exigido pela legislação fiscal.</li>
           <li>Sessões expiradas, links de uso único e registros de limite de tentativas são removidos automaticamente.</li>
         </List>
       </Section>
@@ -175,14 +188,14 @@ export function TermsPage() {
   return (
     <LegalLayout title="Termos de Uso">
       <p>
-        Estes termos regem o uso do <strong>Tá na Lista</strong>, aplicativo gratuito de listas. Ao criar
+        Estes termos regem o uso do <strong>Tá na Lista</strong>, aplicativo de listas com plano gratuito e planos pagos. Ao criar
         uma conta ou usar o serviço, você concorda com eles. Se não concordar, não use o serviço.
       </p>
 
       <Section title="1. O serviço">
         <p>
-          Você pode usar o app sem conta (listas só no navegador) ou criar uma conta para guardar listas na nuvem,
-          acessar de vários aparelhos e compartilhar listas com outras pessoas.
+          Com uma conta, você guarda listas na nuvem, acessa de vários aparelhos, compartilha com outras pessoas e registra
+          suas compras. Preços e totais são informados por você e servem apenas como estimativa.
         </p>
       </Section>
 
@@ -194,11 +207,31 @@ export function TermsPage() {
         </List>
       </Section>
 
-      <Section title="3. Limites de uso">
-        <p>Para manter o serviço gratuito e estável, cada conta pode ter até <strong>3 listas próprias</strong>, com até <strong>150 itens</strong> cada, e uma lista pode ter um número limitado de pessoas com acesso. Esses limites podem mudar com aviso.</p>
+      <Section title="3. Planos e limites">
+        <List>
+          <li><strong>Grátis:</strong> {limits(PLAN_FEATURES.free)}, sem prazo.</li>
+          <li><strong>Plus:</strong> {limits(PLAN_FEATURES.plus)}.</li>
+          <li><strong>Premium:</strong> {limits(PLAN_FEATURES.premium)}.</li>
+        </List>
+        <p>
+          Contas novas usam o plano Plus por {TRIAL_DAYS} dias sem custo e sem cadastrar forma de pagamento. No fim desse período a
+          conta passa para o plano Grátis e nada é cobrado. Preços e benefícios atuais ficam na tela de Planos. Mudanças de
+          preço são avisadas antes e só valem para a renovação seguinte.
+        </p>
       </Section>
 
-      <Section title="4. Compartilhamento">
+      <Section title="4. Pagamento, renovação e cancelamento">
+        <List>
+          <li>O pagamento é feito por Pix, boleto ou cartão, em página do <strong>Asaas</strong>. Para emitir a cobrança pedimos seu CPF ou CNPJ.</li>
+          <li>A assinatura gera uma nova cobrança a cada período escolhido (mensal, trimestral, semestral ou anual) até você cancelar.</li>
+          <li>Você cancela quando quiser na tela de Planos. O plano continua até o fim do período já pago.</li>
+          <li><strong>Arrependimento:</strong> em até 7 dias corridos da contratação você pode desistir e receber o valor pago de volta, conforme o artigo 49 do Código de Defesa do Consumidor. Basta escrever para o e-mail abaixo.</li>
+          <li>Ao trocar para um plano maior, o tempo que resta do plano atual é convertido em tempo do novo plano, na proporção do preço.</li>
+          <li>Se o pagamento atrasar ou o plano terminar, nada é apagado: o que passar do limite do plano Grátis fica bloqueado até você assinar de novo.</li>
+        </List>
+      </Section>
+
+      <Section title="5. Compartilhamento">
         <List>
           <li>Ao convidar alguém, você escolhe se a pessoa só vê a lista ou também pode editá-la. Quem pode editar altera o conteúdo para todos, e o nome de quem editou fica registrado.</li>
           <li>Os links de convite são pessoais: quem os receber poderá acessar a lista. Compartilhe só com quem você confia. Você pode cancelar convites e remover pessoas quando quiser.</li>
@@ -206,28 +239,28 @@ export function TermsPage() {
         </List>
       </Section>
 
-      <Section title="5. Uso aceitável">
+      <Section title="6. Uso aceitável">
         <p>É proibido usar o serviço para fins ilegais, tentar acessar contas ou dados de outras pessoas, sobrecarregar ou burlar a segurança do serviço, enviar conteúdo ofensivo ou que viole direitos de terceiros, ou usar meios automatizados abusivos. Podemos limitar, suspender ou encerrar contas que violem estes termos.</p>
       </Section>
 
-      <Section title="6. Disponibilidade e garantias">
+      <Section title="7. Disponibilidade e garantias">
         <p>
-          O serviço é oferecido <strong>&ldquo;como está&rdquo;</strong>, de forma gratuita, sem garantia de disponibilidade
+          O serviço é oferecido <strong>&ldquo;como está&rdquo;</strong>, sem garantia de disponibilidade
           contínua ou de ausência de erros. Podemos alterar, pausar ou encerrar funcionalidades. Faça cópias do que
           for importante para você. Na máxima extensão permitida pela lei, não nos responsabilizamos por perdas
-          indiretas decorrentes do uso ou da impossibilidade de uso do serviço.
+          indiretas decorrentes do uso ou da impossibilidade de uso do serviço. Nada aqui limita os direitos que a lei garante ao consumidor.
         </p>
       </Section>
 
-      <Section title="7. Propriedade">
+      <Section title="8. Propriedade">
         <p>O app e sua marca pertencem ao responsável pelo serviço. O conteúdo das suas listas continua sendo seu; você nos autoriza a guardá-lo e exibi-lo às pessoas com quem você compartilhar, apenas para o funcionamento do serviço.</p>
       </Section>
 
-      <Section title="8. Mudanças nestes termos">
+      <Section title="9. Mudanças nestes termos">
         <p>Podemos atualizar estes termos. A data no topo mostra a última revisão, e o uso continuado depois da mudança indica concordância com a nova versão.</p>
       </Section>
 
-      <Section title="9. Lei aplicável e contato">
+      <Section title="10. Lei aplicável e contato">
         <p>
           Estes termos seguem as leis do Brasil. Dúvidas ou solicitações: <a className="underline underline-offset-4" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>

@@ -1,21 +1,22 @@
 import { forwardRef } from 'react';
 import { motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
-import { useCategories } from '@/categories/categories-context';
-import { categoryToneClasses, resolveCategory } from '@/utils/categoryUtils';
 import { formatBRL } from '@/utils/currencyUtils';
 import { formatQuantity, lineTotal, priceSuffix, showQuantity, unitOf } from '@/utils/quantityUtils';
 import { cn } from '@/lib/utils';
 
 const ProductItem = forwardRef(({ product, onToggle, onEdit, onDelete, readOnly = false, currentUserId }, ref) => {
-  const { name, category, unitPrice, collected, updatedBy, note } = product;
+  const { name, unitPrice, collected, updatedBy, note } = product;
   const editedByOther = updatedBy && updatedBy.id !== currentUserId ? updatedBy.name : null;
   const hasPrice = unitPrice > 0;
-  const { custom } = useCategories();
-  const chosen = resolveCategory(category, custom);
+  const separator = unitOf(product) === 'kg' ? ' · ' : ' × ';
+  const amount = showQuantity(product)
+    ? hasPrice
+      ? `${unitOf(product) === 'kg' ? formatQuantity(product) : product.quantity}${separator}${formatBRL(unitPrice)}${priceSuffix(unitOf(product))}`
+      : formatQuantity(product)
+    : null;
   const details = [
-    showQuantity(product) ? formatQuantity(product) : null,
-    hasPrice && showQuantity(product) ? `${unitOf(product) === 'kg' ? '' : '× '}${formatBRL(unitPrice)}${priceSuffix(unitOf(product))}` : null,
+    amount,
     editedByOther ? `por ${editedByOther}` : null,
   ]
     .filter(Boolean)
@@ -29,7 +30,7 @@ const ProductItem = forwardRef(({ product, onToggle, onEdit, onDelete, readOnly 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
       transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-      className="group flex items-center gap-3 border-b py-3 last:border-b-0"
+      className="group flex items-center border-b last:border-b-0"
     >
       <button
         type="button"
@@ -39,14 +40,19 @@ const ProductItem = forwardRef(({ product, onToggle, onEdit, onDelete, readOnly 
         onClick={() => onToggle(product.id)}
         disabled={readOnly}
         className={cn(
-          'disabled:cursor-default',
-          'grid h-5 w-5 shrink-0 place-content-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-          collected
-            ? 'border-primary bg-primary text-primary-foreground'
-            : 'border-input text-transparent hover:border-foreground/50'
+          'group/check -ml-3 grid h-12 w-12 shrink-0 place-content-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 disabled:cursor-default'
         )}
       >
-        <Check className="h-3 w-3" strokeWidth={3} />
+        <span
+          className={cn(
+            'grid h-6 w-6 place-content-center rounded-full border-2 transition-colors',
+            collected
+              ? 'border-success bg-success text-success-foreground'
+              : 'border-input text-transparent group-hover/check:border-foreground/50'
+          )}
+        >
+          <Check className="h-3.5 w-3.5" strokeWidth={3} />
+        </span>
       </button>
 
       <button
@@ -54,39 +60,24 @@ const ProductItem = forwardRef(({ product, onToggle, onEdit, onDelete, readOnly 
         onClick={() => onEdit(product)}
         disabled={readOnly}
         aria-label={readOnly ? name : `Editar ${name}`}
-        className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-default"
+        className="min-h-12 min-w-0 flex-1 rounded py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-default"
       >
         <span
           className={cn(
-            'block truncate text-[15px] leading-tight',
+            'line-clamp-2 break-words text-[15px] leading-tight',
             collected && 'text-muted-foreground line-through'
           )}
         >
           {name}
         </span>
-        {(!chosen.isDefault || details) && (
-          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            {!chosen.isDefault && (
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
-                  categoryToneClasses(chosen)
-                )}
-              >
-                <span aria-hidden>{chosen.emoji}</span>
-                {chosen.label}
-              </span>
-            )}
-            {details && <span className="truncate">{details}</span>}
-          </span>
-        )}
+        {details && <span className="mt-1 block truncate text-xs text-muted-foreground">{details}</span>}
         {note && (
           <span className="mt-1 line-clamp-2 block whitespace-pre-line break-words text-xs text-muted-foreground">{note}</span>
         )}
       </button>
 
       {hasPrice && (
-        <span className={cn('text-sm tabular-nums', collected ? 'text-muted-foreground' : 'text-foreground')}>
+        <span className={cn('ml-3 text-sm tabular-nums', collected ? 'text-muted-foreground' : 'text-foreground')}>
           {formatBRL(lineTotal(product))}
         </span>
       )}
@@ -95,7 +86,7 @@ const ProductItem = forwardRef(({ product, onToggle, onEdit, onDelete, readOnly 
         type="button"
         onClick={() => onDelete(product)}
         aria-label={`Excluir ${name}`}
-        className="grid h-7 w-7 shrink-0 place-content-center rounded-md text-muted-foreground/70 transition hover:bg-muted hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:opacity-0 sm:group-hover:opacity-100"
+        className="-mr-2 ml-1 grid h-11 w-10 shrink-0 place-content-center rounded-md text-muted-foreground transition hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
       >
         <X className="h-4 w-4" />
       </button>

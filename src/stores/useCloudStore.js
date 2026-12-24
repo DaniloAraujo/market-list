@@ -3,7 +3,8 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { templateCategories, templateToItems } from '@/data/listTemplates';
 import { readSnapshot, writeSnapshot } from '@/lib/offlineCache';
-import { handleUpgradeError, requestUpgrade } from '@/lib/upgrade';
+import { MAX_BATCH } from '@/lib/quickAdd';
+import { isUpgradeError, handleUpgradeError, requestUpgrade } from '@/lib/upgrade';
 import { useListSocket } from './useListSocket';
 
 const currentKey = (userId) => `cloud:current:${userId}`;
@@ -20,6 +21,7 @@ const toProduct = (item) => ({
   locked: Boolean(item.locked),
   createdBy: item.createdBy,
   updatedBy: item.updatedBy,
+  createdAt: item.createdAt,
 });
 
 const toCents = (reais) => Math.round((reais || 0) * 100);
@@ -42,7 +44,17 @@ const reportError = (error) => {
   if (!handleUpgradeError(error)) toast.error(error.message);
 };
 
-const EDITABLE = ['name', 'category', 'quantity', 'unit', 'unitPrice', 'note', 'collected'];
+const toRestored = (item) => ({
+  ...toApiFields(item),
+  ...(item.createdAt ? { createdAt: item.createdAt } : {}),
+});
+
+const nextListName = (lists) => {
+  const taken = new Set(lists.map((list) => list.name.trim().toLowerCase()));
+  let number = lists.length + 1;
+  while (taken.has(`lista ${number}`)) number += 1;
+  return `Lista ${number}`;
+};
 
 const readSavedCurrent = (userId) => {
   try {
@@ -54,7 +66,7 @@ const readSavedCurrent = (userId) => {
 
 const GONE_MESSAGES = {
   removed: 'Você não tem mais acesso a esta lista.',
-  deleted: 'Esta lista foi excluída pelo dono.',
+  deleted: 'Esta lista foi excluída.',
 };
 
 export function useCloudStore(user) {
@@ -86,9 +98,13 @@ export function useCloudStore(user) {
   const itemSeq = useRef({});
   const synced = useRef(false);
   const mutations = useRef(0);
+  const confirmed = useRef({});
+  const inFlight = useRef(new Set());
+  const announced = useRef(new Set());
+  const [memory, setMemory] = useState({ priceMemory: false, suggestions: [] });
 
   const patchSummary = useCallback((summary) => {
-    savedNames.current[summary.id] = summary.name;
+    if (summary.name !== undefined) savedNames.current[summary.id] = summary.name;
     const replace = (arr) => arr.map((l) => (l.id === summary.id ? { ...l, ...summary } : l));
     setLists((prev) => ({ owned: replace(prev.owned), shared: replace(prev.shared) }));
   }, []);
@@ -108,11 +124,13 @@ export function useCloudStore(user) {
     setLists((prev) => ({ owned: remove(prev.owned), shared: remove(prev.shared) }));
     setItemsByList(({ [listId]: _removed, ...rest }) => rest);
     setCategoriesByList(({ [listId]: _removed, ...rest }) => rest);
-    if (reason) toast(name ? `${GONE_MESSAGES[reason]} (${name})` : GONE_MESSAGES[reason]);
+    if (!reason || announced.current.has(listId)) return;
+    announced.current.add(listId);
+    toast(name ? `${GONE_MESSAGES[reason]} (${name})` : GONE_MESSAGES[reason]);
   }, []);
 
   const loadList = useCallback(
-    async (listId) => {
+    async (listId, { quiet = false } = {}) => {
       try {
         const { list, items, categories } = await api(`/v1/lists/${listId}`);
         setItemsByList((prev) => ({ ...prev, [listId]: items.map(toProduct) }));
@@ -121,7 +139,7 @@ export function useCloudStore(user) {
       } catch (error) {
         if (error.status === 404) dropList(listId, 'removed');
         else if (error.code === 'LIST_LOCKED') refreshLists().catch(() => {});
-        else toast.error(error.message);
+        else if (!quiet) toast.error(error.message);
       }
     },
     [patchSummary, dropList, refreshLists]
@@ -190,12 +208,16 @@ export function useCloudStore(user) {
           break;
         case 'list.updated': {
           const typing = document.activeElement?.getAttribute?.('aria-label') === 'Nome da lista';
-          if (!typing) patchSummary({ id: listId, name: event.list.name });
+          patchSummary({ id: listId, budgetCents: event.list.budgetCents, ...(typing ? {} : { name: event.list.name }) });
           break;
         }
         case 'member.added':
         case 'member.updated':
         case 'member.removed':
+          if (event.type === 'member.removed' && event.userId === user.id) {
+            dropList(listId, 'removed');
+            return;
+          }
           setMembersVersion((v) => v + 1);
           refreshLists().catch(() => {});
           if (event.type === 'member.updated' && event.member.userId === user.id) loadList(listId);
@@ -204,7 +226,7 @@ export function useCloudStore(user) {
           break;
       }
     },
-    [upsert, setItems, patchSummary, loadList, refreshLists, addCategoryToState, removeCategoryFromState, user.id]
+    [upsert, setItems, patchSummary, loadList, refreshLists, dropList, addCategoryToState, removeCategoryFromState, user.id]
   );
 
   useListSocket(currentId, {
@@ -223,7 +245,11 @@ export function useCloudStore(user) {
   useEffect(() => {
     const onVisible = () => document.visibilityState === 'visible' && refreshLists().catch(() => {});
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
   }, [refreshLists]);
 
   const itemsOf = (listId) => latest.current.itemsByList[listId] ?? [];
@@ -246,28 +272,63 @@ export function useCloudStore(user) {
     [upsert]
   );
 
+  const addProducts = useCallback(
+    async (products) => {
+      const listId = latest.current.currentId;
+      try {
+        const { added, skipped, items } = await api(`/v1/lists/${listId}/items/batch`, {
+          method: 'POST',
+          body: { items: products.slice(0, MAX_BATCH).map((product) => toApiFields({ ...product, category: product.category || 'outros' })) },
+        });
+        setItems(listId, items.map(toProduct));
+        return { added, skipped: skipped + Math.max(0, products.length - MAX_BATCH) };
+      } catch (error) {
+        if (handleUpgradeError(error)) return null;
+        throw error;
+      }
+    },
+    [setItems]
+  );
+
+  const track = useCallback((promise) => {
+    inFlight.current.add(promise);
+    promise.finally(() => inFlight.current.delete(promise)).catch(() => {});
+    return promise;
+  }, []);
+
   const patchItem = useCallback(
     async (itemId, fields) => {
       const listId = latest.current.currentId;
       const before = itemsOf(listId).find((p) => p.id === itemId);
-      if (!before) return;
+      if (!before) {
+        toast.error('Outra pessoa removeu este item da lista. A mudança não foi salva.');
+        return;
+      }
       mutations.current += 1;
       const seq = (itemSeq.current[itemId] ?? 0) + 1;
       itemSeq.current[itemId] = seq;
+      confirmed.current[itemId] ??= before;
       const isLatest = () => itemSeq.current[itemId] === seq;
       upsert(listId, { ...before, ...fields });
       try {
-        const { item } = await api(`/v1/lists/${listId}/items/${itemId}`, {
-          method: 'PATCH',
-          body: toApiFields(fields),
-        });
-        if (isLatest()) upsert(listId, toProduct(item));
+        const { item } = await track(
+          api(`/v1/lists/${listId}/items/${itemId}`, { method: 'PATCH', body: toApiFields(fields) })
+        );
+        if (isLatest()) {
+          upsert(listId, toProduct(item));
+          delete confirmed.current[itemId];
+        } else {
+          confirmed.current[itemId] = toProduct(item);
+        }
       } catch (error) {
-        if (isLatest()) upsert(listId, before);
+        if (isLatest()) {
+          upsert(listId, confirmed.current[itemId] ?? before);
+          delete confirmed.current[itemId];
+        }
         reportError(error);
       }
     },
-    [upsert]
+    [upsert, track]
   );
 
   const toggleProduct = useCallback(
@@ -282,19 +343,30 @@ export function useCloudStore(user) {
   const removeProduct = useCallback(
     async (itemId) => {
       const listId = latest.current.currentId;
-      const hadLocked = itemsOf(listId).some((p) => p.locked);
+      const before = itemsOf(listId);
+      const index = before.findIndex((p) => p.id === itemId);
+      const hadLocked = before.some((p) => p.locked);
       mutations.current += 1;
       itemSeq.current[itemId] = (itemSeq.current[itemId] ?? 0) + 1;
       setItemsByList((prev) => ({ ...prev, [listId]: (prev[listId] ?? []).filter((p) => p.id !== itemId) }));
       try {
-        await api(`/v1/lists/${listId}/items/${itemId}`, { method: 'DELETE' });
+        await track(api(`/v1/lists/${listId}/items/${itemId}`, { method: 'DELETE' }));
         if (hadLocked) loadList(listId);
+        return true;
       } catch (error) {
         toast.error(error.message);
-        loadList(listId);
+        if (error.status !== 404 && index >= 0) {
+          setItemsByList((prev) => {
+            const current = prev[listId] ?? [];
+            if (current.some((p) => p.id === itemId)) return prev;
+            return { ...prev, [listId]: [...current.slice(0, index), before[index], ...current.slice(index)] };
+          });
+        }
+        loadList(listId, { quiet: true });
+        return false;
       }
     },
-    [loadList]
+    [loadList, track]
   );
 
   const bulk = useCallback(
@@ -306,17 +378,21 @@ export function useCloudStore(user) {
         const changed = optimistic(items.filter((p) => !p.locked));
         return action === 'clear_all' ? changed : [...changed, ...items.filter((p) => p.locked)];
       };
+      const before = itemsOf(listId);
       setItemsByList((prev) => ({ ...prev, [listId]: apply(prev[listId] ?? []) }));
       try {
-        const { items } = await api(`/v1/lists/${listId}/items/actions`, { method: 'POST', body: { action } });
+        const { items } = await track(api(`/v1/lists/${listId}/items/actions`, { method: 'POST', body: { action } }));
         if (mutations.current === mark) setItems(listId, items.map(toProduct));
         else loadList(listId);
+        return true;
       } catch (error) {
         reportError(error);
-        loadList(listId);
+        if (mutations.current === mark) setItems(listId, before);
+        loadList(listId, { quiet: true });
+        return false;
       }
     },
-    [setItems, loadList]
+    [setItems, loadList, track]
   );
 
   const setAllCollected = useCallback(
@@ -327,49 +403,91 @@ export function useCloudStore(user) {
   const clearPrices = useCallback(() => bulk('clear_prices', (items) => items.map((p) => ({ ...p, unitPrice: 0 }))), [bulk]);
   const clearProducts = useCallback(() => bulk('clear_all', () => []), [bulk]);
 
+  const restoreRef = useRef(null);
   const restoreProducts = useCallback(
-    async (snapshot) => {
-      const listId = latest.current.currentId;
-      const all = itemsOf(listId);
-      const current = all.filter((p) => !p.locked);
-      setItems(listId, [...snapshot, ...all.filter((p) => p.locked)]);
-
-      const currentById = new Map(current.map((p) => [p.id, p]));
-      const snapshotIds = new Set(snapshot.map((p) => p.id));
-      const requests = [];
-
-      for (const item of current) {
-        if (!snapshotIds.has(item.id)) {
-          requests.push(api(`/v1/lists/${listId}/items/${item.id}`, { method: 'DELETE' }));
-        }
-      }
-      for (const item of snapshot) {
-        const existing = currentById.get(item.id);
-        if (!existing) {
-          requests.push(
-            api(`/v1/lists/${listId}/items`, { method: 'POST', body: toApiFields(item) }).then(({ item: created }) =>
-              item.collected
-                ? api(`/v1/lists/${listId}/items/${created.id}`, { method: 'PATCH', body: { collected: true } })
-                : null
-            )
-          );
-          continue;
-        }
-        const changed = Object.fromEntries(EDITABLE.filter((key) => existing[key] !== item[key]).map((key) => [key, item[key]]));
-        if (Object.keys(changed).length > 0) {
-          requests.push(api(`/v1/lists/${listId}/items/${item.id}`, { method: 'PATCH', body: toApiFields(changed) }));
-        }
-      }
-
+    async ({ listId, removed = [], changed = [] }) => {
+      await Promise.allSettled([...inFlight.current]);
+      const current = new Map(itemsOf(listId).map((p) => [p.id, p]));
+      const missing = removed.filter((p) => !current.has(p.id));
+      const updates = changed.filter((p) => current.has(p.id));
+      if (missing.length === 0 && updates.length === 0) return;
+      let pending = missing;
+      mutations.current += 1;
+      setItemsByList((prev) => {
+        const changes = new Map(updates.map((entry) => [entry.id, entry]));
+        const kept = (prev[listId] ?? []).map((p) => (changes.has(p.id) ? { ...p, ...changes.get(p.id) } : p));
+        return { ...prev, [listId]: [...kept, ...missing].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0)) };
+      });
       try {
-        await Promise.all(requests);
+        if (missing.length > 0) {
+          await api(`/v1/lists/${listId}/items/batch`, { method: 'POST', body: { items: missing.map(toRestored) } });
+          pending = [];
+        }
+        if (updates.length > 0) {
+          await api(`/v1/lists/${listId}/items`, {
+            method: 'PATCH',
+            body: { items: updates.map(({ id, ...fields }) => ({ id, ...toApiFields(fields) })) },
+          });
+        }
       } catch (error) {
-        toast.error(error.message);
+        const lost = new Set(pending.map((p) => p.id));
+        setItemsByList((prev) => ({
+          ...prev,
+          [listId]: (prev[listId] ?? []).filter((p) => !lost.has(p.id)).map((p) => current.get(p.id) ?? p),
+        }));
+        if (isUpgradeError(error)) reportError(error);
+        else {
+          toast.error('Não foi possível desfazer.', {
+            description: error.message,
+            duration: 15_000,
+            action: { label: 'Tentar de novo', onClick: () => restoreRef.current({ listId, removed: pending, changed: updates }) },
+          });
+        }
       } finally {
-        await loadList(listId);
+        await loadList(listId, { quiet: true });
       }
     },
-    [setItems, loadList]
+    [loadList]
+  );
+  useEffect(() => {
+    restoreRef.current = restoreProducts;
+  }, [restoreProducts]);
+
+  const loadMemory = useCallback(
+    () =>
+      api('/v1/purchases/suggestions')
+        .then((data) => Array.isArray(data?.suggestions) && setMemory(data))
+        .catch(() => {}),
+    []
+  );
+
+  useEffect(() => {
+    loadMemory();
+  }, [loadMemory, limits.plan]);
+
+  const finishPurchase = useCallback(
+    async (input) => {
+      const listId = latest.current.currentId;
+      await Promise.allSettled([...inFlight.current]);
+      mutations.current += 1;
+      const { purchase, items } = await api(`/v1/lists/${listId}/finish`, { method: 'POST', body: input });
+      setItems(listId, items.map(toProduct));
+      loadMemory();
+      return purchase;
+    },
+    [setItems, loadMemory]
+  );
+
+  const setBudget = useCallback(
+    async (budget) => {
+      const listId = latest.current.currentId;
+      const { list } = await api(`/v1/lists/${listId}`, {
+        method: 'PATCH',
+        body: { budgetCents: budget ? toCents(budget) : null },
+      });
+      patchSummary({ id: listId, budgetCents: list.budgetCents });
+    },
+    [patchSummary]
   );
 
   const createCategory = useCallback(
@@ -391,21 +509,44 @@ export function useCloudStore(user) {
     [removeCategoryFromState]
   );
 
-  const createList = useCallback(async () => {
-    const name = `Lista ${latest.current.lists.owned.length + 1}`;
-    let list;
-    try {
-      ({ list } = await api('/v1/lists', { method: 'POST', body: { name } }));
-    } catch (error) {
-      if (handleUpgradeError(error)) return null;
-      throw error;
-    }
-    savedNames.current[list.id] = list.name;
-    setLists((prev) => ({ ...prev, owned: [...prev.owned, list] }));
-    setItems(list.id, []);
-    setPreferredId(list.id);
-    return list;
-  }, [setItems]);
+  const adoptList = useCallback(
+    (list, items) => {
+      savedNames.current[list.id] = list.name;
+      setLists((prev) => ({ ...prev, owned: [...prev.owned.filter((l) => l.id !== list.id), list] }));
+      if (items) setItems(list.id, items);
+      setPreferredId(list.id);
+    },
+    [setItems]
+  );
+
+  const createList = useCallback(
+    async (typed) => {
+      const name = typed?.trim() || nextListName(latest.current.lists.owned);
+      try {
+        const { list } = await api('/v1/lists', { method: 'POST', body: { name } });
+        adoptList(list, []);
+        return list;
+      } catch (error) {
+        if (handleUpgradeError(error)) return null;
+        throw error;
+      }
+    },
+    [adoptList]
+  );
+
+  const duplicateList = useCallback(
+    async (listId) => {
+      try {
+        const { list } = await api(`/v1/lists/${listId}/duplicate`, { method: 'POST', body: {} });
+        adoptList(list);
+        return list;
+      } catch (error) {
+        if (handleUpgradeError(error)) return null;
+        throw error;
+      }
+    },
+    [adoptList]
+  );
 
   const createListFromTemplate = useCallback(
     async (template) => {
@@ -454,12 +595,16 @@ export function useCloudStore(user) {
 
   const deleteLists = useCallback(
     async (ids) => {
+      for (const id of ids) announced.current.add(id);
       const results = await Promise.allSettled(ids.map((id) => api(`/v1/lists/${id}`, { method: 'DELETE' })));
-      const failed = results.find((r) => r.status === 'rejected');
-      if (failed) toast.error(failed.reason.message);
       for (const [index, result] of results.entries()) {
-        if (result.status === 'fulfilled') dropList(ids[index]);
+        if (result.status === 'fulfilled' || result.reason.status === 404) dropList(ids[index]);
+        else announced.current.delete(ids[index]);
       }
+      const failed = results.find((r) => r.status === 'rejected' && r.reason.status !== 404);
+      if (!failed) return true;
+      toast.error(failed.reason.message);
+      return false;
     },
     [dropList]
   );
@@ -484,9 +629,10 @@ export function useCloudStore(user) {
     const target = [...latest.current.lists.owned, ...latest.current.lists.shared].find((l) => l.id === id);
     if (target?.locked) {
       requestUpgrade({ code: 'LIST_LOCKED' });
-      return;
+      return false;
     }
     setPreferredId(id);
+    return true;
   }, []);
 
   return {
@@ -506,10 +652,15 @@ export function useCloudStore(user) {
     selectList,
     createList,
     createListFromTemplate,
+    duplicateList,
+    finishPurchase,
+    setBudget,
+    memory,
     renameList,
     commitListName,
     deleteLists,
     addProduct,
+    addProducts,
     updateProduct: patchItem,
     toggleProduct,
     removeProduct,

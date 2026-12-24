@@ -1,23 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { toast } from 'sonner';
 import AppSidebar from '@/components/app/AppSidebar';
 import { AppShellContext } from '@/components/app/app-shell-context';
-import MobileAppBanner from '@/components/app/MobileAppBanner';
+import PlanBanner from '@/components/app/PlanBanner';
 import Logo from '@/components/Logo';
 import NewListDialog from '@/components/NewListDialog';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { SITE_STATE } from '@/lib/routes';
+import { APP_HOME } from '@/lib/routes';
 import { requestUpgrade } from '@/lib/upgrade';
 
 export default function AppShell({ store }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const scroller = useRef(null);
   const headerRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [newListOpen, setNewListOpen] = useState(false);
+  const [template, setTemplate] = useState(null);
 
   useEffect(() => {
     scroller.current?.scrollTo(0, 0);
@@ -45,19 +47,26 @@ export default function AppShell({ store }) {
 
   const listsFull = store.mode === 'cloud' && store.limits && store.owned.length >= store.limits.maxLists;
 
-  const shell = useMemo(
-    () => ({ openNewList: () => (listsFull ? requestUpgrade({ code: 'LIST_LIMIT_REACHED' }) : setNewListOpen(true)) }),
-    [listsFull]
-  );
-
-  const openNewList = () => {
+  const goToList = () => {
     setMenuOpen(false);
-    shell.openNewList();
+    if (pathname !== APP_HOME) navigate(APP_HOME);
+    else scroller.current?.scrollTo(0, 0);
   };
 
-  const createBlankList = async () => {
+  const openList = (id) => {
+    if (store.selectList(id) !== false) goToList();
+  };
+
+  const openNewList = (picked = null) => {
+    setMenuOpen(false);
+    setTemplate(picked);
+    if (listsFull) requestUpgrade({ code: 'LIST_LIMIT_REACHED' });
+    else setNewListOpen(true);
+  };
+
+  const createBlankList = async (name) => {
     try {
-      await store.createList();
+      if (await store.createList(name)) goToList();
     } catch (error) {
       toast.error(error.message);
       throw error;
@@ -67,18 +76,23 @@ export default function AppShell({ store }) {
   const createTemplateList = async (template) => {
     try {
       const created = await store.createListFromTemplate(template);
-      if (created) toast.success(`Lista “${template.name}” criada`);
+      if (!created) return;
+      toast.success(`Lista “${template.name}” criada`);
+      goToList();
     } catch (error) {
       toast.error(error.message);
       throw error;
     }
   };
 
+  const newBlankList = () => openNewList();
+  const shell = { openNewList: newBlankList, openTemplate: openNewList, openList, goToList };
+
   return (
     <AppShellContext.Provider value={shell}>
       <div className="flex h-dvh bg-surface">
         <aside className="hidden w-64 shrink-0 border-r bg-card lg:block">
-          <AppSidebar store={store} onNewList={openNewList} />
+          <AppSidebar store={store} onNewList={newBlankList} onOpenList={openList} />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
@@ -86,15 +100,15 @@ export default function AppShell({ store }) {
             <Button variant="ghost" size="icon" onClick={() => setMenuOpen(true)} aria-label="Abrir menu">
               <Menu />
             </Button>
-            <Link to="/" state={SITE_STATE} className="flex items-center gap-2">
+            <Link to={APP_HOME} aria-label="Tá na Lista, ir para minhas listas" className="flex h-11 items-center gap-2 rounded-lg pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
               <Logo className="h-7 w-7" />
               <span className="font-display text-base font-semibold tracking-tight">Tá na Lista</span>
             </Link>
           </header>
-          <MobileAppBanner />
-          <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <PlanBanner store={store} />
+          <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <Outlet />
-          </div>
+          </main>
         </div>
       </div>
 
@@ -102,11 +116,11 @@ export default function AppShell({ store }) {
         <SheetContent side="left" className="w-72 p-0 sm:max-w-72">
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Navegação e listas</SheetDescription>
-          <AppSidebar store={store} onNewList={openNewList} onNavigate={() => setMenuOpen(false)} />
+          <AppSidebar store={store} onNewList={newBlankList} onOpenList={openList} onNavigate={() => setMenuOpen(false)} />
         </SheetContent>
       </Sheet>
 
-      <NewListDialog open={newListOpen} onOpenChange={setNewListOpen} onBlank={createBlankList} onTemplate={createTemplateList} />
+      <NewListDialog open={newListOpen} template={template} onOpenChange={setNewListOpen} onBlank={createBlankList} onTemplate={createTemplateList} />
     </AppShellContext.Provider>
   );
 }

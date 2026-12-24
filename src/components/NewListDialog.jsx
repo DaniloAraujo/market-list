@@ -1,70 +1,62 @@
 import { useState } from 'react';
-import { ArrowLeft, ChevronRight, LayoutTemplate, Plus } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
+import Field from '@/components/form/Field';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { LIST_TEMPLATES, templateCategories } from '@/data/listTemplates';
+import { cn } from '@/lib/utils';
 import { BUILTIN_CATEGORIES } from '@/utils/categoryUtils';
 import { formatQuantity, showQuantity } from '@/utils/quantityUtils';
 
 const EMOJI_BY_CATEGORY = Object.fromEntries(BUILTIN_CATEGORIES.map((category) => [category.key, category.emoji]));
 
-function Option({ icon: Icon, title, description, onClick, disabled }) {
+export function TemplateOptions({ onPick, className }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
-    >
-      <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{title}</span>
-        <span className="block text-xs text-muted-foreground">{description}</span>
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </button>
+    <ul className={cn('grid gap-2 sm:grid-cols-2', className)}>
+      {LIST_TEMPLATES.map((template) => (
+        <li key={template.id}>
+          <button
+            type="button"
+            onClick={() => onPick(template)}
+            className="flex min-h-12 w-full items-center gap-3 rounded-lg border bg-card px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <span className="text-xl leading-none" aria-hidden="true">
+              {template.emoji}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{template.name}</span>
+              <span className="block text-xs text-muted-foreground">{template.items.length} itens</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function Choose({ onBlank, onTemplates, busy }) {
+function Start({ onBlank, onPick, busy }) {
+  const [name, setName] = useState('');
   return (
-    <div className="space-y-2">
-      <Option icon={Plus} title="Do zero" description="Uma lista vazia para você montar." onClick={onBlank} disabled={busy} />
-      <Option
-        icon={LayoutTemplate}
-        title="Modelo pronto"
-        description="Comece com itens sugeridos e ajuste como quiser."
-        onClick={onTemplates}
-        disabled={busy}
-      />
-    </div>
-  );
-}
-
-function TemplateList({ onPick, onBack }) {
-  return (
-    <div className="space-y-3">
-      <ul className="max-h-[48vh] divide-y overflow-y-auto rounded-xl border">
-        {LIST_TEMPLATES.map((template) => (
-          <li key={template.id}>
-            <button
-              type="button"
-              onClick={() => onPick(template)}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
-            >
-              <span className="text-xl leading-none" aria-hidden="true">
-                {template.emoji}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{template.name}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{template.items.length} itens</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={onBack}>
-        <ArrowLeft /> Voltar
-      </Button>
+    <div className="space-y-5">
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onBlank(name);
+        }}
+      >
+        <Field label="Nome da lista" optional>
+          <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Ex: Mercado do mês" autoComplete="off" />
+        </Field>
+        <Button type="submit" className="w-full" disabled={busy}>
+          <Plus /> {busy ? 'Criando...' : 'Criar lista vazia'}
+        </Button>
+      </form>
+      <section className="space-y-2">
+        <h3 className="text-sm font-medium">Ou comece com um modelo pronto</h3>
+        <TemplateOptions onPick={onPick} className="max-h-[38vh] overflow-y-auto pr-1" />
+      </section>
     </div>
   );
 }
@@ -106,9 +98,8 @@ function Preview({ template, onBack, onCreate, busy }) {
   );
 }
 
-function Content({ onBlank, onTemplate, onClose }) {
-  const [step, setStep] = useState('choose');
-  const [template, setTemplate] = useState(null);
+function Content({ initial, onBlank, onTemplate, onClose }) {
+  const [template, setTemplate] = useState(initial);
   const [busy, setBusy] = useState(false);
 
   const run = async (action) => {
@@ -123,34 +114,26 @@ function Content({ onBlank, onTemplate, onClose }) {
     }
   };
 
-  const heading = template
-    ? { title: `${template.emoji} ${template.name}`, description: template.description }
-    : step === 'templates'
-      ? { title: 'Modelos prontos', description: 'Escolha um para ver os itens antes de criar.' }
-      : { title: 'Nova lista', description: 'Como você quer começar?' };
-
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{heading.title}</DialogTitle>
-        <DialogDescription>{heading.description}</DialogDescription>
+        <DialogTitle>{template ? `${template.emoji} ${template.name}` : 'Nova lista'}</DialogTitle>
+        <DialogDescription>{template ? template.description : 'Dê um nome ou escolha um modelo.'}</DialogDescription>
       </DialogHeader>
       {template ? (
         <Preview template={template} busy={busy} onBack={() => setTemplate(null)} onCreate={(picked) => run(() => onTemplate(picked))} />
-      ) : step === 'templates' ? (
-        <TemplateList onPick={setTemplate} onBack={() => setStep('choose')} />
       ) : (
-        <Choose busy={busy} onBlank={() => run(onBlank)} onTemplates={() => setStep('templates')} />
+        <Start busy={busy} onBlank={(name) => run(() => onBlank(name))} onPick={setTemplate} />
       )}
     </>
   );
 }
 
-export default function NewListDialog({ open, onOpenChange, onBlank, onTemplate }) {
+export default function NewListDialog({ open, template = null, onOpenChange, onBlank, onTemplate }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        {open && <Content onBlank={onBlank} onTemplate={onTemplate} onClose={() => onOpenChange(false)} />}
+        {open && <Content initial={template} onBlank={onBlank} onTemplate={onTemplate} onClose={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   );

@@ -10,7 +10,22 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTurnstile } from '@/hooks/useTurnstile';
 import { api, googleLoginUrl } from '@/lib/api';
+import { checkEmail, checkNewPassword, firstInvalid, focusInvalid } from '@/lib/validateAccount';
+import { TRIAL_DAYS } from '@/lib/plans';
 import { APP_HOME, safeNext } from '@/lib/routes';
+
+const POINTS = [
+  `${TRIAL_DAYS} dias de Plus para toda conta nova, sem cartão`,
+  'Lista compartilhada em tempo real com quem compra com você',
+  'Orçamento e histórico de quanto você gasta no mês',
+];
+
+const validate = ({ mode, name, email, password }) =>
+  firstInvalid({
+    name: mode === 'register' && !name.trim() ? 'Informe seu nome.' : '',
+    email: checkEmail(email),
+    password: mode === 'register' ? checkNewPassword(password) : password ? '' : 'Informe sua senha.',
+  });
 
 const GoogleIcon = () => (
   <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
@@ -38,6 +53,8 @@ export default function LoginPage() {
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState(false);
+  const [invalidFields, setInvalidFields] = useState({});
+  const [rejected, setRejected] = useState(false);
 
   if (status === 'authed') {
     pendingNext.clear();
@@ -51,13 +68,21 @@ export default function LoginPage() {
     nextParams.delete('error');
     setParams(nextParams, { replace: true });
     setError('');
+    setInvalidFields({});
   };
 
   const rememberNext = () => pendingNext.set(next === APP_HOME ? null : next);
 
   const submit = async (event) => {
     event.preventDefault();
+    const invalid = validate({ mode, name, email, password });
     setError('');
+    setRejected(false);
+    setInvalidFields(invalid ?? {});
+    if (invalid) {
+      focusInvalid(event.currentTarget);
+      return;
+    }
     setBusy(true);
     rememberNext();
     try {
@@ -79,6 +104,7 @@ export default function LoginPage() {
       }
     } catch (err) {
       setError(err.message);
+      setRejected(true);
     } finally {
       setBusy(false);
     }
@@ -129,11 +155,14 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title={mode === 'register' ? 'Criar conta' : 'Entrar'}
+      points={POINTS}
+      title={mode === 'register' ? 'Criar conta grátis' : 'Entrar'}
       subtitle={
         next.startsWith('/invite/')
           ? 'Entre para aceitar o convite e ver a lista compartilhada com você.'
-          : 'Salve suas listas na nuvem, use em qualquer aparelho e compartilhe com quem quiser.'
+          : mode === 'register'
+            ? `Você começa com ${TRIAL_DAYS} dias de Plus, sem cartão.`
+            : 'Suas listas em qualquer aparelho.'
       }
       footer={
         <Link to="/" className="underline-offset-4 hover:underline">
@@ -159,14 +188,14 @@ export default function LoginPage() {
 
       <form onSubmit={submit} className="space-y-4" noValidate>
         {mode === 'register' && (
-          <Field label="Nome">
+          <Field label="Nome" error={invalidFields.name}>
             <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} required />
           </Field>
         )}
-        <Field label="E-mail">
+        <Field label="E-mail" error={invalidFields.email}>
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" required />
         </Field>
-        <Field label="Senha" hint={mode === 'register' ? 'Mínimo de 8 caracteres.' : undefined}>
+        <Field label="Senha" error={invalidFields.password} hint={mode === 'register' ? 'Mínimo de 8 caracteres.' : undefined}>
           <PasswordInput
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -182,14 +211,14 @@ export default function LoginPage() {
             {error}
           </p>
         )}
-        {error && mode === 'login' && (
+        {error && rejected && mode === 'login' && (
           <Button type="button" variant="ghost" size="sm" onClick={resend} disabled={resent}>
             {resent ? 'Reenvio solicitado' : 'Reenviar e-mail de confirmação'}
           </Button>
         )}
 
         <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? 'Aguarde...' : mode === 'register' ? 'Criar conta' : 'Entrar'}
+          {busy ? 'Aguarde...' : mode === 'register' ? 'Criar conta grátis' : 'Entrar'}
         </Button>
         {mode === 'register' && (
           <p className="text-center text-xs text-muted-foreground">
@@ -200,15 +229,23 @@ export default function LoginPage() {
         )}
       </form>
 
-      <div className="mt-4 flex items-center justify-between text-sm">
-        <button type="button" onClick={switchMode} className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-          {mode === 'register' ? 'Já tenho conta' : 'Criar conta'}
+      {mode === 'login' && (
+        <Link
+          to="/forgot-password"
+          className="mt-2 flex min-h-10 items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Esqueci minha senha
+        </Link>
+      )}
+      <div className="mt-3 border-t pt-4 text-center text-sm">
+        <span className="text-muted-foreground">{mode === 'register' ? 'Já tem conta?' : 'Ainda não tem conta?'}</span>{' '}
+        <button
+          type="button"
+          onClick={switchMode}
+          className="min-h-10 rounded font-semibold text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {mode === 'register' ? 'Entrar' : 'Criar conta grátis'}
         </button>
-        {mode === 'login' && (
-          <Link to="/forgot-password" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-            Esqueci minha senha
-          </Link>
-        )}
       </div>
     </AuthShell>
   );

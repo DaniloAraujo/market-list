@@ -13,7 +13,7 @@ export const unitOf = (product) => (UNITS.some((unit) => unit.value === product.
 export const quantityFactor = (product) =>
   unitOf(product) === 'kg' ? product.quantity / QUARTERS_PER_KG : product.quantity;
 
-export const lineTotal = (product) => product.unitPrice * quantityFactor(product);
+export const lineTotal = (product) => Math.round(Math.round(product.unitPrice * 100) * quantityFactor(product)) / 100;
 
 const number = (value) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 

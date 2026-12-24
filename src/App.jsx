@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AuthProvider from "@/auth/AuthProvider";
+import ScrollToTop from "@/components/ScrollToTop";
 import { Toaster } from "@/components/ui/sonner";
 import AuthCallbackPage from "@/pages/AuthCallbackPage";
 import HomePage from "@/pages/HomePage";
@@ -9,6 +10,7 @@ import LoginPage from "@/pages/LoginPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "@/pages/PasswordPages";
 import { PrivacyPage, TermsPage } from "@/pages/LegalPages";
 import ChartsScreen from "@/screens/ChartsScreen";
+import HistoryScreen from "@/screens/HistoryScreen";
 import ListScreen from "@/screens/ListScreen";
 import PlansScreen from "@/screens/PlansScreen";
 import ProfileScreen from "@/screens/ProfileScreen";
@@ -18,12 +20,14 @@ import { API_ENABLED } from "@/lib/api";
 export default function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AuthProvider>
         <Routes>
           <Route index element={<LandingPage />} />
           <Route path="/app" element={<HomePage />}>
             <Route index element={<ListScreen />} />
             <Route path="graficos" element={<ChartsScreen />} />
+            <Route path="historico" element={<HistoryScreen />} />
             <Route path="perfil" element={<ProfileScreen />} />
             {API_ENABLED && <Route path="planos" element={<PlansScreen />} />}
           </Route>

@@ -25,7 +25,7 @@ export default function CategoryDonut({ slices, total, centerValue, centerLabel,
           strokeDashoffset={25 - arc.start}
         />
       ))}
-      <text x="21" y="21.6" textAnchor="middle" className="fill-foreground font-display" fontSize="6.4" fontWeight="600">
+      <text x="21" y="21.6" textAnchor="middle" className="fill-foreground font-display" fontSize={Math.min(6.4, 36 / String(centerValue).length)} fontWeight="600">
         {centerValue}
       </text>
       <text x="21" y="27" textAnchor="middle" className="fill-muted-foreground" fontSize="2.8">

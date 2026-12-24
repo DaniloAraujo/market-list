@@ -21,14 +21,14 @@ export default function LockedProducts({ products, max, canEdit, onDelete }) {
         <button
           type="button"
           onClick={() => requestUpgrade({ code: 'ITEM_LOCKED' })}
-          className="shrink-0 rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-accent-foreground hover:bg-primary-soft/70"
+          className="shrink-0 rounded-full bg-primary-soft px-4 py-2.5 text-xs font-medium text-accent-foreground hover:bg-primary-soft/70"
         >
           Ver planos
         </button>
       </div>
       <ul>
         {products.map((product) => (
-          <li key={product.id} className="flex items-center gap-3 border-b py-3 text-muted-foreground/70 last:border-b-0">
+          <li key={product.id} className="flex items-center gap-3 border-b py-3 text-muted-foreground last:border-b-0">
             <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full border border-dashed" />
             <button
               type="button"
@@ -44,7 +44,7 @@ export default function LockedProducts({ products, max, canEdit, onDelete }) {
                 type="button"
                 onClick={() => onDelete(product)}
                 aria-label={`Remover ${product.name}`}
-                className="grid h-7 w-7 shrink-0 place-content-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                className="grid h-11 w-10 shrink-0 place-content-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               >
                 <X className="h-4 w-4" />
               </button>

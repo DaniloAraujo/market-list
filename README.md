@@ -12,12 +12,16 @@ A modern list app built with React and Vite. Make lists for groceries, home, tri
 - 🔍 **Filter & Search** - Filter products by category and view by status (pending/collected)
 - 📱 **Responsive Design** - Works seamlessly on desktop and mobile devices
 - 🎨 **Modern UI** - Brand-based design system with light/dark themes (Tailwind CSS + Radix UI)
+- ⌨️ **Quick add** - Type `2 kg de batata, arroz, café 12,50` or paste a list from WhatsApp; quantity, price and category are filled in
+- 🎯 **Budget** - Set a limit per list and see what still fits before the checkout
+- 🧾 **Purchase history** - Finish a purchase to keep totals per month, store and category; paid plans also show the last and lowest price of each product
+- 💳 **Plans** - Free, Plus and Premium through Asaas (Pix, boleto or card). New accounts get 30 days of Plus without a card. Limits live in `src/lib/plans.js` and must match the API `config.ts`
 - ↩️ **Undo** - Removed items and bulk actions can be undone from a toast
 - 🎉 **Progress** - Running totals and a celebration when the list is complete
-- 🏠 **Landing page** - Public page at `/`; signed-in visitors go straight to the app at `/app` and can open the landing page again from the user menu
+- 🏠 **Landing page** - Public page at `/`; signed-in visitors go straight to `/app`, the logo always leads to the lists, and the user menu has a link to the site
 - 🖥️ **Desktop layout** - Sidebar with navigation and lists, full-width pages, list summary panel and keyboard shortcuts (`N` new item, `/` search)
 - 💾 **Local mode** - Only when `VITE_API_URL` is not set (development); otherwise the app requires an account
-- ☁️ **Cloud mode** - Sign in (e-mail/password or Google) to keep up to 3 lists (150 items each) in your account, on any device
+- ☁️ **Cloud mode** - Sign in (e-mail/password or Google) to keep your lists in your account, on any device (limits depend on the plan)
 - 🔗 **Sharing** - Invite people by link (valid for one person, expires in 4 hours) as *read-only* or *editor*; shared lists appear next to your own, and the owner can remove people at any time
 - 🗑️ **Delete account** - Accounts are deactivated, not erased; the same e-mail (or Google) can reactivate it and bring the lists back
 - 🔄 **Real time** - Changes made by other people or other devices appear instantly (WebSocket)
@@ -110,6 +114,10 @@ npm run preview
 npm test
 ```
 
+```bash
+npm run test:e2e   # Playwright: navigation, list tabs, logo, login
+```
+
 Vitest covers the optimistic-update ordering (out-of-order responses, rollbacks, bulk actions), the offline
 snapshot, the template data and the service worker caching rules.
 
@@ -125,7 +133,8 @@ snapshot, the template data and the service worker caching rules.
 - Create lists from scratch or from ready-made templates (weekly groceries, baby layette, barbecue, moving, travel...)
 - Rename lists on the fly
 - Delete a list from its menu, or leave a list that someone shared with you
-- Switch between lists with the chips at the top
+- Switch between lists with the scrollable row at the top or the sidebar (from any page)
+- Duplicate a list, send it by WhatsApp or copy it as text
 
 ### Sharing
 - Signed-in owners generate invite links (read-only or editor); a link works for one person and expires in 4 hours

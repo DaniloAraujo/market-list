@@ -3,10 +3,12 @@ import { useCategories } from '@/categories/categories-context';
 import { PageBody, PageHeader } from '@/components/app/PageHeader';
 import CategoryDonut from '@/components/charts/CategoryDonut';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { useStore } from '@/stores/store-context';
 import { categoryChartColor, resolveCategory } from '@/utils/categoryUtils';
 import { formatBRL } from '@/utils/currencyUtils';
 import { lineTotal } from '@/utils/quantityUtils';
+import { moveRadio } from '@/lib/radioKeys';
 import { cn } from '@/lib/utils';
 
 const METRICS = [
@@ -18,7 +20,7 @@ function Stat({ label, value, strong }) {
   return (
     <div className="min-w-0 rounded-xl border bg-card px-4 py-3">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn('mt-0.5 truncate font-display tabular-nums', strong ? 'text-2xl font-semibold' : 'text-lg font-medium')}>
+      <p className={cn('mt-0.5 truncate font-display tabular-nums', strong ? 'text-xl font-semibold sm:text-2xl' : 'text-lg font-medium')}>
         {value}
       </p>
     </div>
@@ -27,7 +29,7 @@ function Stat({ label, value, strong }) {
 
 function MetricToggle({ value, onChange }) {
   return (
-    <div role="radiogroup" aria-label="O que mostrar no gráfico" className="inline-flex rounded-lg bg-muted p-0.5">
+    <div role="radiogroup" onKeyDown={moveRadio} aria-label="O que mostrar no gráfico" className="inline-flex rounded-lg bg-muted p-0.5">
       {METRICS.map((metric) => (
         <button
           key={metric.value}
@@ -36,7 +38,7 @@ function MetricToggle({ value, onChange }) {
           aria-checked={value === metric.value}
           onClick={() => onChange(metric.value)}
           className={cn(
-            'h-7 rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+            'h-10 rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 lg:h-8',
             value === metric.value && 'bg-card text-foreground'
           )}
         >
@@ -48,10 +50,11 @@ function MetricToggle({ value, onChange }) {
 }
 
 export default function ChartsScreen() {
+  usePageTitle('Gráficos');
   const store = useStore();
   const { custom } = useCategories();
   const { owned, shared, currentList, products } = store;
-  const [metric, setMetric] = useState('items');
+  const [metric, setMetric] = useState('value');
 
   const lists = useMemo(() => [...owned, ...shared], [owned, shared]);
 
@@ -124,10 +127,10 @@ export default function ChartsScreen() {
           </p>
         ) : (
           <>
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo da lista">
-              <Stat label="Valor da lista" value={hasValue ? formatBRL(stats.total) : '—'} strong />
-              <Stat label="No carrinho" value={hasValue ? formatBRL(stats.inCart) : '—'} strong />
-              <Stat label="Falta pegar" value={hasValue ? formatBRL(stats.remaining) : '—'} strong />
+            <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Resumo da lista">
+              <Stat label="Valor da lista" value={hasValue ? formatBRL(stats.total) : 'Sem preço'} strong />
+              <Stat label="No carrinho" value={hasValue ? formatBRL(stats.inCart) : 'Sem preço'} strong />
+              <Stat label="Falta pegar" value={hasValue ? formatBRL(stats.remaining) : 'Sem preço'} strong />
               <div className="min-w-0 rounded-xl border bg-card px-4 py-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-xs text-muted-foreground">Itens pegos</p>
@@ -160,7 +163,7 @@ export default function ChartsScreen() {
               </div>
 
               {slices.length > 0 ? (
-                <div className="grid items-center gap-8 p-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+                <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 p-4 sm:p-6 lg:grid-cols-[320px_minmax(0,1fr)]">
                   <CategoryDonut
                     slices={slices}
                     total={sliceTotal}

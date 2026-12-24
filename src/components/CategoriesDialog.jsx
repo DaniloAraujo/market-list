@@ -29,7 +29,7 @@ export default function CategoriesDialog({ open, onOpenChange, onCreated }) {
     event.preventDefault();
     event.stopPropagation();
     if (!name.trim()) return setError('Dê um nome para a categoria.');
-    if (!emoji.trim()) return setError('Escolha um emoji.');
+    if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(emoji)) return setError('Escolha um emoji da lista ou cole um.');
     setBusy(true);
     setError('');
     try {
@@ -99,7 +99,7 @@ export default function CategoriesDialog({ open, onOpenChange, onCreated }) {
                   aria-pressed={emoji === item}
                   disabled={full}
                   className={cn(
-                    'grid h-8 place-content-center rounded-md text-lg transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                    'grid h-10 place-content-center rounded-md text-lg transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
                     emoji === item && 'bg-primary-soft'
                   )}
                 >

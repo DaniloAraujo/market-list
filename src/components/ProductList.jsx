@@ -12,7 +12,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import ProductItem from '@/components/ProductItem';
 import { useCategories } from '@/categories/categories-context';
+import { normalizeName } from '@/lib/quickAdd';
 import { resolveCategory } from '@/utils/categoryUtils';
+import { formatBRL } from '@/utils/currencyUtils';
+import { lineTotal } from '@/utils/quantityUtils';
 import { cn } from '@/lib/utils';
 
 const groupByCategory = (items, custom) => {
@@ -29,19 +32,30 @@ const groupByCategory = (items, custom) => {
   });
 };
 
-function Section({ title, groups, count, renderItem }) {
+function SectionTitle({ title, count }) {
   return (
-    <section>
-      <h2 className="flex items-center gap-2 border-b pb-2 font-sans text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        {title}
-        <span className="tabular-nums">{count}</span>
-      </h2>
+    <h2 className="flex items-center gap-2 border-b pb-2 font-sans text-xs font-medium uppercase tracking-wider text-muted-foreground">
+      {title}
+      <span className="tabular-nums">{count}</span>
+    </h2>
+  );
+}
+
+function CategoryGroup({ group, renderItem, headed, readOnly }) {
+  const total = group.items.reduce((sum, item) => sum + lineTotal(item), 0);
+  return (
+    <div>
+      {headed && (
+        <h3 className="flex items-center gap-2 pb-1 pt-4 font-sans text-sm font-semibold tracking-normal">
+          <span aria-hidden="true">{group.info.emoji}</span>
+          <span className="min-w-0 flex-1 truncate">{group.info.label}</span>
+          {total > 0 && <span className={cn('text-xs font-normal tabular-nums text-muted-foreground', !readOnly && 'pr-9')}>{formatBRL(total)}</span>}
+        </h3>
+      )}
       <ul>
-        <AnimatePresence mode="popLayout" initial={false}>
-          {groups.flatMap((group) => group.items.map(renderItem))}
-        </AnimatePresence>
+        <AnimatePresence initial={false}>{group.items.map(renderItem)}</AnimatePresence>
       </ul>
-    </section>
+    </div>
   );
 }
 
@@ -52,7 +66,7 @@ function CategoryChip({ active, onClick, children }) {
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        'inline-flex shrink-0 items-center h-10 gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 lg:h-8',
         active ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:text-foreground'
       )}
     >
@@ -81,16 +95,15 @@ export default function ProductList({
   const activeCategory = category === 'todos' || categories.includes(category) ? category : 'todos';
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeName(query);
     return products.filter(
-      (p) => (activeCategory === 'todos' || p.category === activeCategory) && (!q || p.name.toLowerCase().includes(q))
+      (p) => (activeCategory === 'todos' || p.category === activeCategory) && (!q || normalizeName(p.name).includes(q))
     );
   }, [products, query, activeCategory]);
 
   const pending = filtered.filter((p) => !p.collected);
   const collected = filtered.filter((p) => p.collected);
   const pendingGroups = useMemo(() => groupByCategory(pending, custom), [pending, custom]);
-  const collectedGroups = useMemo(() => groupByCategory(collected, custom), [collected, custom]);
   const renderItem = (p) => (
     <ProductItem
       key={p.id}
@@ -122,7 +135,7 @@ export default function ProductList({
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Limpar busca"
-                className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-content-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="absolute right-0.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-content-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -179,11 +192,21 @@ export default function ProductList({
       )}
 
       {pending.length > 0 && (
-        <Section title="A pegar" count={pending.length} groups={pendingGroups} renderItem={renderItem} />
+        <section>
+          <SectionTitle title="A pegar" count={pending.length} />
+          {pendingGroups.map((group) => (
+            <CategoryGroup key={group.key} group={group} readOnly={readOnly} renderItem={renderItem} headed={pendingGroups.length > 1 || !group.info.isDefault} />
+          ))}
+        </section>
       )}
 
       {collected.length > 0 && (
-        <Section title="No carrinho" count={collected.length} groups={collectedGroups} renderItem={renderItem} />
+        <section>
+          <SectionTitle title="No carrinho" count={collected.length} />
+          <ul>
+            <AnimatePresence initial={false}>{collected.map(renderItem)}</AnimatePresence>
+          </ul>
+        </section>
       )}
     </div>
   );

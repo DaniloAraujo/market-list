@@ -82,8 +82,8 @@ export function useShoppingLists() {
     [listId]
   );
 
-  const createList = useCallback(() => {
-    const list = makeList(`Lista ${lists.length + 1}`);
+  const createList = useCallback((name) => {
+    const list = makeList(name?.trim() || `Lista ${lists.length + 1}`);
     setLists((prev) => [...prev, list]);
     setCurrentListId(list.id);
   }, [lists.length]);
@@ -184,6 +184,24 @@ export function useShoppingLists() {
     [updateProducts]
   );
 
+  const setBudget = useCallback(
+    (budget) => setLists((prev) => mapList(prev, listId, (l) => ({ ...l, budgetCents: budget ? Math.round(budget * 100) : null }))),
+    [listId]
+  );
+
+  const duplicateList = useCallback(
+    (id) => {
+      const source = lists.find((l) => l.id === id);
+      if (!source) return null;
+      const products = source.products.map((p) => ({ ...p, id: newId(), collected: false }));
+      const list = { ...source, ...makeList(`${source.name.slice(0, 72)} (cópia)`, products) };
+      setLists((prev) => [...prev, list]);
+      setCurrentListId(list.id);
+      return list;
+    },
+    [lists]
+  );
+
   const updateProduct = useCallback(
     (id, data) => updateProducts((items) => items.map((p) => (p.id === id ? { ...p, ...data } : p))),
     [updateProducts]
@@ -200,8 +218,17 @@ export function useShoppingLists() {
   );
 
   const restoreProducts = useCallback(
-    (snapshot) => updateProducts(() => snapshot),
-    [updateProducts]
+    ({ listId: target, removed = [], changed = [] }) =>
+      setLists((prev) =>
+        mapList(prev, target, (l) => {
+          const known = new Set(l.products.map((p) => p.id));
+          const changes = new Map(changed.map((entry) => [entry.id, entry]));
+          const kept = l.products.map((p) => (changes.has(p.id) ? { ...p, ...changes.get(p.id) } : p));
+          const products = [...kept, ...removed.filter((p) => !known.has(p.id))];
+          return { ...l, products: products.sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0)) };
+        })
+      ),
+    []
   );
 
   const setAllCollected = useCallback(
@@ -226,6 +253,8 @@ export function useShoppingLists() {
     commitListName,
     deleteLists,
     addProduct,
+    setBudget,
+    duplicateList,
     createListFromTemplate,
     updateProduct,
     categories,

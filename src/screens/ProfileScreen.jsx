@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Camera, FileText, KeyRound, ListChecks, LogIn, LogOut, Mail, ShieldCheck, ShoppingBasket, Trash2, User, UserX, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/auth-context';
@@ -13,7 +13,10 @@ import ThemePicker from '@/components/profile/ThemePicker';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { CONTACT_EMAIL } from '@/lib/contact';
-import { SITE_STATE } from '@/lib/routes';
+import { APP_HOME, SITE_STATE } from '@/lib/routes';
+import { useBilling } from '@/hooks/useBilling';
+import { usePageTitle } from '@/hooks/usePageTitle';
+import { formatDay, PLAN_FEATURES } from '@/lib/plans';
 import { useStore } from '@/stores/store-context';
 import { imageToAvatar } from '@/utils/resizeImage';
 
@@ -39,7 +42,7 @@ function Stat({ Icon, label, value, hint }) {
         <p className="font-display text-2xl font-semibold leading-none tabular-nums">{value}</p>
         <p className="mt-1 text-xs text-muted-foreground">
           {label}
-          {hint && <span className="text-muted-foreground/70"> · {hint}</span>}
+          {hint && <span className="text-muted-foreground"> · {hint}</span>}
         </p>
       </div>
     </div>
@@ -127,6 +130,60 @@ function IdentityCard({ user, onUser }) {
   );
 }
 
+function Usage({ label, value, max }) {
+  const share = Math.min(100, Math.round((value / max) * 100));
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-medium tabular-nums">
+          {value} de {max}
+        </span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function PlanCard() {
+  const { owned, shared, limits } = useStore();
+  const billing = useBilling(true, limits?.plan);
+  const plan = PLAN_FEATURES[limits?.plan] ?? PLAN_FEATURES.free;
+  const biggest = Math.max(0, ...owned.map((list) => list.itemCount ?? 0));
+  const status = !billing
+    ? ' '
+    : billing.billingStatus === 'active'
+      ? billing.complimentary
+        ? `De graça até ${formatDay(billing.paidUntil)}, sem cobrança automática.`
+        : `${billing.autoRenew ? 'Renova em' : 'Vale até'} ${formatDay(billing.paidUntil)}.`
+      : billing.billingStatus === 'grace'
+        ? billing.autoRenew
+          ? `Pagamento vencido. Regularize até ${formatDay(billing.graceEndsAt)}.`
+          : `Terminou. Você pode usar até ${formatDay(billing.graceEndsAt)}.`
+        : 'Para sempre, sem cartão.';
+
+  return (
+    <Card title="Seu plano" description="Quanto você já usa e o que está incluído.">
+      <div className="space-y-4 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="font-display text-2xl font-semibold leading-none">{plan.name}</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">{status}</p>
+          </div>
+          <Button asChild variant={limits?.plan === 'free' ? 'default' : 'outline'} className="shrink-0">
+            <Link to={`${APP_HOME}/planos`}>{limits?.plan === 'free' ? 'Ver planos' : 'Gerenciar'}</Link>
+          </Button>
+        </div>
+        <Usage label="Listas suas" value={owned.length} max={limits?.maxLists ?? plan.ownLists} />
+        <Usage label="Compartilhadas com você" value={shared.length} max={limits?.maxSharedLists ?? plan.sharedLists} />
+        <Usage label="Itens na sua maior lista" value={biggest} max={limits?.maxItemsPerList ?? plan.items} />
+      </div>
+    </Card>
+  );
+}
+
 function AccountProfile({ user, onUser }) {
   const { logout, deleteAccount } = useAuth();
   const navigate = useNavigate();
@@ -152,7 +209,7 @@ function AccountProfile({ user, onUser }) {
         title="Meu perfil"
         description="Gerencie sua conta, a aparência do app e sua privacidade."
         actions={
-          <Button variant="outline" onClick={handleLogout} aria-label="Sair da conta" className="max-sm:h-9 max-sm:w-9 max-sm:px-0">
+          <Button variant="outline" onClick={handleLogout} aria-label="Sair da conta" className="max-sm:w-10 max-sm:px-0">
             <LogOut /> <span className="hidden sm:inline">Sair da conta</span>
           </Button>
         }
@@ -161,7 +218,8 @@ function AccountProfile({ user, onUser }) {
       <PageBody className="space-y-6">
         <IdentityCard user={user} onUser={onUser} />
 
-        <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <PlanCard />
           <Card title="Conta" description="Seus dados de acesso.">
             <div className="divide-y">
               <SettingsRow icon={User} label="Nome" value={user.name} onClick={() => setNameOpen(true)} />
@@ -181,7 +239,7 @@ function AccountProfile({ user, onUser }) {
             </div>
           </Card>
 
-          <Card title="Ajuda e privacidade" description="Fale com a gente ou leia nossos termos." className="lg:col-span-2 2xl:col-span-1">
+          <Card title="Ajuda e privacidade" description="Fale com a gente ou leia nossos termos.">
             <div className="divide-y">
               <SettingsRow icon={Mail} label="Fale com a gente" value={CONTACT_EMAIL} href={`mailto:${CONTACT_EMAIL}`} />
               <SettingsRow icon={FileText} label="Termos de Uso" to="/termos" />
@@ -242,6 +300,7 @@ function LocalProfile({ authEnabled }) {
 }
 
 export default function ProfileScreen() {
+  usePageTitle('Meu perfil');
   const { user, updateUser, enabled } = useAuth();
   return user ? <AccountProfile user={user} onUser={updateUser} /> : <LocalProfile authEnabled={enabled} />;
 }

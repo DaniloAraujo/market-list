@@ -147,6 +147,66 @@ describe('edições otimistas', () => {
   });
 });
 
+describe('desfazer', () => {
+  const OTHER = { ...LIST, id: 'l2', name: 'Churrasco' };
+
+  function setupTwoLists(calls, { failDelete = false } = {}) {
+    const items = { l1: [apiItem({ createdAt: 10 }), apiItem({ id: 'i2', name: 'Feijão', createdAt: 20 })], l2: [apiItem({ id: 'x1', name: 'Carvão' })] };
+    api.mockImplementation((path, options = {}) => {
+      const method = options.method ?? 'GET';
+      if (method !== 'GET') calls.push({ method, path, body: options.body });
+      if (path === '/v1/lists') return Promise.resolve({ owned: [LIST, OTHER], shared: [], limits: { maxLists: 3, maxItemsPerList: 150 } });
+      const detail = path.match(/^\/v1\/lists\/(l\d)$/);
+      if (detail && method === 'GET') return Promise.resolve({ list: detail[1] === 'l1' ? LIST : OTHER, items: items[detail[1]], categories: [] });
+      if (method === 'DELETE') {
+        if (failDelete) return Promise.reject(new Error('sem sinal'));
+        items.l1 = items.l1.filter((item) => !path.endsWith(item.id));
+        return Promise.resolve(null);
+      }
+      if (path.endsWith('/items/batch')) {
+        items.l1 = [...items.l1, ...options.body.items.map((item, index) => apiItem({ ...item, id: `novo${index}` }))].sort((a, b) => a.createdAt - b.createdAt);
+        return Promise.resolve({ added: options.body.items.length, skipped: 0, items: items.l1 });
+      }
+      return Promise.resolve({});
+    });
+  }
+
+  async function mountTwo() {
+    const hook = renderHook(() => useCloudStore({ id: 'u1' }));
+    await waitFor(() => expect(hook.result.current.products).toHaveLength(2));
+    return hook;
+  }
+
+  it('devolve o item na lista de origem mesmo depois de trocar de lista', async () => {
+    const calls = [];
+    setupTwoLists(calls);
+    const hook = await mountTwo();
+    const [removed] = hook.result.current.products;
+    await act(async () => hook.result.current.removeProduct(removed.id));
+    act(() => {
+      hook.result.current.selectList('l2');
+    });
+    await act(async () => hook.result.current.restoreProducts({ listId: 'l1', removed: [removed] }));
+    expect(calls.filter((call) => call.path.startsWith('/v1/lists/l2'))).toEqual([]);
+    expect(calls.at(-1)).toMatchObject({ path: '/v1/lists/l1/items/batch', body: { items: [{ name: 'Arroz', createdAt: 10 }] } });
+    act(() => {
+      hook.result.current.selectList('l1');
+    });
+    await waitFor(() => expect(hook.result.current.products.map((p) => p.name)).toEqual(['Arroz', 'Feijão']));
+  });
+
+  it('se a exclusão falhar, o item volta para o mesmo lugar', async () => {
+    setupTwoLists([], { failDelete: true });
+    const hook = await mountTwo();
+    let done;
+    await act(async () => {
+      done = await hook.result.current.removeProduct('i1');
+    });
+    expect(done).toBe(false);
+    expect(hook.result.current.products.map((p) => p.name)).toEqual(['Arroz', 'Feijão']);
+  });
+});
+
 describe('uso sem internet', () => {
   it('mostra as últimas listas salvas quando a API não responde', async () => {
     localStorage.setItem(
@@ -237,7 +297,7 @@ describe('plano vencido', () => {
         deleted.push(path);
         return Promise.resolve(null);
       },
-      onAction: () => new Promise(() => {}),
+      onAction: () => Promise.resolve({ items: [apiItem({ collected: true }), apiItem({ id: 'i2', name: 'Feijão', locked: true })] }),
     });
     const hook = await mountStore();
     act(() => {
@@ -245,7 +305,7 @@ describe('plano vencido', () => {
     });
     expect(hook.result.current.products[0].collected).toBe(true);
     expect(hook.result.current.lockedProducts[0].collected).toBe(false);
-    await act(async () => hook.result.current.restoreProducts([]));
-    expect(deleted).toEqual(['/v1/lists/l1/items/i1']);
+    await act(async () => hook.result.current.restoreProducts({ listId: 'l1', changed: [{ id: 'i1', collected: false }] }));
+    expect(deleted).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { ChartPie, Eye, Globe, ListChecks, Lock, LogOut, MoreVertical, Pencil, Plus, Sparkles, UserRound } from 'lucide-react';
+import { ChartPie, Eye, Globe, ListChecks, Lock, LogOut, MoreVertical, Pencil, Plus, ReceiptText, Sparkles, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/auth-context';
 import Avatar from '@/components/Avatar';
@@ -13,12 +13,13 @@ import { cn } from '@/lib/utils';
 
 const NAV = [
   { to: APP_HOME, end: true, label: 'Listas', Icon: ListChecks },
+  { to: `${APP_HOME}/historico`, label: 'Histórico', Icon: ReceiptText },
   { to: `${APP_HOME}/graficos`, label: 'Gráficos', Icon: ChartPie },
   { to: `${APP_HOME}/perfil`, label: 'Perfil', Icon: UserRound },
   ...(API_ENABLED ? [{ to: `${APP_HOME}/planos`, label: 'Planos', Icon: Sparkles }] : []),
 ];
 
-function NavItem({ to, end, label, Icon, badge, onNavigate }) {
+function NavItem({ to, end, label, Icon, onNavigate }) {
   return (
     <NavLink
       to={to}
@@ -26,18 +27,13 @@ function NavItem({ to, end, label, Icon, badge, onNavigate }) {
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          'flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          'flex h-11 items-center gap-3 lg:h-9 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
           isActive ? 'bg-primary-soft text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
         )
       }
     >
       <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
       <span className="flex-1 truncate">{label}</span>
-      {badge > 0 && (
-        <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-semibold leading-5 text-primary-foreground">
-          {badge > 99 ? '99+' : badge}
-        </span>
-      )}
     </NavLink>
   );
 }
@@ -60,7 +56,7 @@ function ListItem({ list, active, onSelect }) {
             : list.name
       }
       className={cn(
-        'flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        'flex h-11 w-full items-center gap-2.5 lg:h-9 rounded-lg px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
         list.locked
           ? 'text-muted-foreground/60 hover:bg-muted/50'
           : active
@@ -131,7 +127,7 @@ function UserMenu({ onNavigate }) {
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to="/" state={SITE_STATE} onClick={onNavigate}>
-            <Globe /> Página inicial
+            <Globe /> Ver o site
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -143,23 +139,17 @@ function UserMenu({ onNavigate }) {
   );
 }
 
-export default function AppSidebar({ store, onNewList, onNavigate }) {
+export default function AppSidebar({ store, onNewList, onOpenList, onNavigate }) {
   const { owned, shared, currentList, limits } = store;
-  const pending = store.products.filter((product) => !product.collected).length;
   const full = limits && owned.length >= limits.maxLists;
   const canUpgrade = store.mode === 'cloud' && limits?.plan !== 'premium';
   const lockedCount = [...owned, ...shared].filter((list) => list.locked).length;
 
-  const select = (id) => {
-    store.selectList(id);
-    onNavigate?.();
-  };
-
   return (
     <div className="flex h-full flex-col">
       <Link
-        to="/"
-        state={SITE_STATE}
+        to={APP_HOME}
+        aria-label="Tá na Lista, ir para minhas listas"
         onClick={onNavigate}
         className="flex h-16 shrink-0 items-center gap-2.5 px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
       >
@@ -169,7 +159,7 @@ export default function AppSidebar({ store, onNewList, onNavigate }) {
 
       <nav aria-label="Principal" className="space-y-0.5 px-3">
         {NAV.map((item) => (
-          <NavItem key={item.to} {...item} badge={item.end ? pending : 0} onNavigate={onNavigate} />
+          <NavItem key={item.to} {...item} onNavigate={onNavigate} />
         ))}
       </nav>
 
@@ -180,13 +170,13 @@ export default function AppSidebar({ store, onNewList, onNavigate }) {
               title="Minhas listas"
               lists={owned}
               currentId={currentList?.id}
-              onSelect={select}
+              onSelect={onOpenList}
               action={
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="-mr-2 h-7 w-7 text-muted-foreground"
+                  className="-mr-2 h-10 w-10 text-muted-foreground lg:h-7 lg:w-7"
                   onClick={onNewList}
                   disabled={full && !canUpgrade}
                   aria-label="Nova lista"
@@ -222,7 +212,7 @@ export default function AppSidebar({ store, onNewList, onNavigate }) {
               </Link>
             )}
             {full && store.mode !== 'cloud' && <p className="px-3 text-xs text-muted-foreground">Limite de {limits.maxLists} listas atingido.</p>}
-            {shared.length > 0 && <ListGroup title="Compartilhadas comigo" lists={shared} currentId={currentList?.id} onSelect={select} />}
+            {shared.length > 0 && <ListGroup title="Compartilhadas comigo" lists={shared} currentId={currentList?.id} onSelect={onOpenList} />}
           </>
         )}
       </div>

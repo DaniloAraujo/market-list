@@ -1,6 +1,6 @@
 const listeners = new Set();
 
-export const UPGRADE_CODES = ['LIST_LIMIT_REACHED', 'ITEM_LIMIT_REACHED', 'SHARED_LIMIT_REACHED', 'LIST_LOCKED', 'ITEM_LOCKED'];
+export const UPGRADE_CODES = ['LIST_LIMIT_REACHED', 'ITEM_LIMIT_REACHED', 'SHARED_LIMIT_REACHED', 'LIST_LOCKED', 'ITEM_LOCKED', 'EXPORT_LOCKED'];
 
 export function requestUpgrade(reason) {
   for (const listener of listeners) listener(reason);

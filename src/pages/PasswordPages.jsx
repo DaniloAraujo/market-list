@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTurnstile } from '@/hooks/useTurnstile';
 import { api } from '@/lib/api';
+import { checkEmail, checkNewPassword, focusInvalid } from '@/lib/validateAccount';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -15,8 +16,16 @@ export function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false);
   const turnstile = useTurnstile();
 
+  const [invalid, setInvalid] = useState('');
+
   const submit = async (event) => {
     event.preventDefault();
+    const problem = checkEmail(email);
+    setInvalid(problem);
+    if (problem) {
+      focusInvalid(event.currentTarget);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -42,7 +51,7 @@ export function ForgotPasswordPage() {
         </p>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
-          <Field label="E-mail">
+          <Field label="E-mail" error={invalid}>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
           </Field>
           <div ref={turnstile.containerRef} />
@@ -65,8 +74,17 @@ export function ResetPasswordPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [invalid, setInvalid] = useState('');
+  const broken = token.length < 10;
+
   const submit = async (event) => {
     event.preventDefault();
+    const problem = checkNewPassword(password);
+    setInvalid(problem);
+    if (problem) {
+      focusInvalid(event.currentTarget);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -83,14 +101,21 @@ export function ResetPasswordPage() {
     <AuthShell
       title={reactivating ? 'Reativar conta' : 'Nova senha'}
       subtitle={
-        done
+        done || broken
           ? undefined
           : reactivating
             ? 'Escolha uma senha para voltar à sua conta. Suas listas estão guardadas.'
             : 'Escolha uma senha com pelo menos 8 caracteres.'
       }
+      footer={
+        <Link to="/forgot-password" className="underline-offset-4 hover:underline">
+          Pedir outro link
+        </Link>
+      }
     >
-      {done ? (
+      {broken ? (
+        <p role="alert" className="text-sm">Este link está incompleto ou já expirou. Peça outro para criar sua nova senha.</p>
+      ) : done ? (
         <div className="space-y-4">
           <p className="text-sm">
             {done.reactivated
@@ -103,11 +128,11 @@ export function ResetPasswordPage() {
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
-          <Field label="Nova senha">
+          <Field label="Nova senha" error={invalid}>
             <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
           </Field>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className="w-full" disabled={busy || !token}>
+          <Button type="submit" className="w-full" disabled={busy}>
             {busy ? 'Salvando...' : reactivating ? 'Reativar conta' : 'Salvar nova senha'}
           </Button>
         </form>

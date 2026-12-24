@@ -16,7 +16,10 @@ export default function VerifyEmailPage() {
     started.current = true;
     api('/v1/auth/verify-email', { method: 'POST', body: { token }, token: null })
       .then(() => setState({ status: 'ok' }))
-      .catch((error) => setState({ status: 'error', message: error.message }));
+      .catch((error) => setState({
+          status: 'error',
+          message: error.code === 'VALIDATION_ERROR' ? 'Este link está incompleto ou já expirou. Entre na conta para receber outro.' : error.message,
+        }));
   }, [token]);
 
   return (

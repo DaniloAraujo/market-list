@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Eye, Loader2, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,34 +17,56 @@ const ROLE_TEXT = {
 export default function InvitePage() {
   const { token } = useParams();
   const { status, user } = useAuth();
+  const userId = user?.id;
   const navigate = useNavigate();
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
+  const [limitReached, setLimitReached] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const enter = useCallback(
+    ({ list, role, alreadyMember }) => {
+      try {
+        localStorage.setItem(`cloud:current:${userId}`, list.id);
+      } catch {
+      }
+      if (role === 'owner') toast('Esta lista já é sua. O convite é para outra pessoa.');
+      else if (alreadyMember) toast(`Você já participa da lista "${list.name}"`);
+      else toast.success(`Você entrou na lista "${list.name}"`);
+      navigate(APP_HOME, { replace: true });
+    },
+    [navigate, userId]
+  );
+
   useEffect(() => {
+    if (status === 'loading') return undefined;
     let cancelled = false;
     api(`/v1/invites/${token}`, { token: null })
       .then(({ invite }) => !cancelled && setPreview(invite))
-      .catch((err) => !cancelled && setError(err.message));
+      .catch(async (err) => {
+        if (cancelled) return;
+        if (err.code === 'VALIDATION_ERROR') {
+          setError('Este link de convite não é válido. Peça um novo para quem enviou.');
+          return;
+        }
+        const joined = status === 'authed' && (await api(`/v1/invites/${token}/accept`, { method: 'POST', body: {} }).catch(() => null));
+        if (cancelled) return;
+        if (joined) enter(joined);
+        else setError(err.message);
+      });
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, status, enter]);
 
   const here = `/invite/${token}`;
 
   const accept = async () => {
     setBusy(true);
     try {
-      const { list } = await api(`/v1/invites/${token}/accept`, { method: 'POST', body: {} });
-      try {
-        localStorage.setItem(`cloud:current:${user.id}`, list.id);
-      } catch {
-      }
-      toast.success(`Você entrou na lista "${list.name}"`);
-      navigate(APP_HOME, { replace: true });
+      enter(await api(`/v1/invites/${token}/accept`, { method: 'POST', body: {} }));
     } catch (err) {
+      setLimitReached(err.code === 'SHARED_LIMIT_REACHED');
       setError(err.message);
       setBusy(false);
     }
@@ -55,6 +77,11 @@ export default function InvitePage() {
       <AuthShell title="Convite indisponível">
         <div className="space-y-4">
           <p className="text-sm">{error}</p>
+          {limitReached && (
+            <Button asChild className="w-full">
+              <Link to={`${APP_HOME}/planos`}>Ver planos</Link>
+            </Button>
+          )}
           <Button asChild variant="outline" className="w-full">
             <Link to={APP_HOME}>Ir para minhas listas</Link>
           </Button>

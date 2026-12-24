@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Eye, Link2, Pencil, Share2, UserMinus } from 'lucide-react';
+import { Check, Copy, Eye, Link2, MessageCircle, Pencil, Share2, UserMinus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -15,11 +15,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api } from '@/lib/api';
+import { whatsappUrl } from '@/lib/listText';
+import { moveRadio } from '@/lib/radioKeys';
 import { cn } from '@/lib/utils';
 
 const ROLES = {
-  viewer: { label: 'Somente ver', hint: 'A pessoa vê a lista, mas não altera nada.', Icon: Eye },
   editor: { label: 'Pode editar', hint: 'A pessoa adiciona, marca e remove itens. As mudanças aparecem na hora para todos.', Icon: Pencil },
+  viewer: { label: 'Somente ver', hint: 'A pessoa vê a lista, mas não altera nada.', Icon: Eye },
 };
 
 const formatUntil = (ms) => {
@@ -32,7 +34,7 @@ const formatUntil = (ms) => {
 function RoleSelect({ value, onChange, disabled }) {
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger className="h-8 w-36 text-sm md:text-sm">
+      <SelectTrigger className="h-10 w-36 text-sm md:text-sm">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -46,8 +48,8 @@ function RoleSelect({ value, onChange, disabled }) {
   );
 }
 
-function InviteSection({ listId, invites, onChanged }) {
-  const [role, setRole] = useState('viewer');
+function InviteSection({ listId, listName, invites, onChanged }) {
+  const [role, setRole] = useState('editor');
   const [link, setLink] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -56,7 +58,7 @@ function InviteSection({ listId, invites, onChanged }) {
     setBusy(true);
     try {
       const { invite } = await api(`/v1/lists/${listId}/invites`, { method: 'POST', body: { role } });
-      setLink(invite.url);
+      setLink({ id: invite.id, url: invite.url });
       setCopied(false);
       onChanged();
     } catch (error) {
@@ -68,7 +70,7 @@ function InviteSection({ listId, invites, onChanged }) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(link.url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -76,11 +78,12 @@ function InviteSection({ listId, invites, onChanged }) {
     }
   };
 
-  const nativeShare = () => navigator.share({ title: 'Lista no Tá na Lista', text: 'Convite para uma lista no Tá na Lista', url: link }).catch(() => {});
+  const nativeShare = () => navigator.share({ title: 'Lista no Tá na Lista', text: 'Convite para uma lista no Tá na Lista', url: link.url }).catch(() => {});
 
   const revoke = async (id) => {
     try {
       await api(`/v1/lists/${listId}/invites/${id}`, { method: 'DELETE' });
+      setLink((current) => (current?.id === id ? null : current));
       onChanged();
     } catch (error) {
       toast.error(error.message);
@@ -91,7 +94,7 @@ function InviteSection({ listId, invites, onChanged }) {
     <section className="space-y-3">
       <h3 className="text-sm font-medium">Convidar alguém</h3>
 
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Permissão do convidado">
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" onKeyDown={moveRadio} aria-label="Permissão do convidado">
         {Object.entries(ROLES).map(([value, { label, Icon }]) => (
           <button
             key={value}
@@ -103,7 +106,7 @@ function InviteSection({ listId, invites, onChanged }) {
               setLink(null);
             }}
             className={cn(
-              'flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+              'flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
               role === value ? 'border-foreground bg-muted font-medium' : 'text-muted-foreground hover:bg-muted/60'
             )}
           >
@@ -116,7 +119,7 @@ function InviteSection({ listId, invites, onChanged }) {
       {link ? (
         <div className="space-y-2">
           <div className="flex gap-2">
-            <Input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Link de convite" className="text-base md:text-sm" />
+            <Input readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label="Link de convite" className="text-base md:text-sm" />
             <Button variant="outline" size="icon" onClick={copy} aria-label="Copiar link">
               {copied ? <Check /> : <Copy />}
             </Button>
@@ -126,6 +129,11 @@ function InviteSection({ listId, invites, onChanged }) {
               </Button>
             )}
           </div>
+          <Button asChild className="w-full">
+            <a href={whatsappUrl(`Entra na minha lista “${listName}” no Tá na Lista: ${link.url}`)} target="_blank" rel="noreferrer">
+              <MessageCircle /> Enviar convite por WhatsApp
+            </a>
+          </Button>
           <p className="text-xs text-muted-foreground">
             O link vale para uma pessoa e expira em 4 horas. Quem abrir precisa entrar na conta para ver a lista.
           </p>
@@ -291,7 +299,7 @@ export default function ShareDialog({ open, onOpenChange, list, user, membersVer
         </DialogHeader>
 
         <div className="space-y-6">
-          {isOwner && data.members.length === 0 && <InviteSection listId={list.id} invites={data.invites} onChanged={load} />}
+          {isOwner && data.members.length === 0 && <InviteSection listId={list.id} listName={list.name} invites={data.invites} onChanged={load} />}
           <MembersSection
             owner={data.owner}
             members={data.members}
@@ -304,7 +312,7 @@ export default function ShareDialog({ open, onOpenChange, list, user, membersVer
               onLeft();
             }}
           />
-          {isOwner && data.members.length > 0 && <InviteSection listId={list.id} invites={data.invites} onChanged={load} />}
+          {isOwner && data.members.length > 0 && <InviteSection listId={list.id} listName={list.name} invites={data.invites} onChanged={load} />}
         </div>
       </DialogContent>
     </Dialog>

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Link } from 'react-router-dom';
+import { Plus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import { useAppShell } from '@/components/app/app-shell-context';
 import ListSummary from '@/components/app/ListSummary';
+import ListTabs from '@/components/app/ListTabs';
 import { PageBody, PageHeader } from '@/components/app/PageHeader';
 import ListHeader from '@/components/ListHeader';
 import AddProductForm from '@/components/AddProductForm';
@@ -11,14 +13,21 @@ import LockedProducts from '@/components/LockedProducts';
 import ProductList from '@/components/ProductList';
 import EditProductDialog from '@/components/EditProductDialog';
 import EmptyState from '@/components/EmptyState';
+import { TemplateOptions } from '@/components/NewListDialog';
 import ShareDialog from '@/components/ShareDialog';
 import TotalBar from '@/components/TotalBar';
 import { Button } from '@/components/ui/button';
+import BudgetModal from '@/components/modals/BudgetModal';
 import ClearCartModal from '@/components/modals/ClearCartModal';
+import FinishPurchaseModal from '@/components/modals/FinishPurchaseModal';
 import { DeleteListModal, LeaveListModal } from '@/components/modals/ListConfirmModals';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
+import { listToText, whatsappUrl } from '@/lib/listText';
+import { normalizeName } from '@/lib/quickAdd';
 import { APP_HOME } from '@/lib/routes';
 import { useStore } from '@/stores/store-context';
+import { formatBRL } from '@/utils/currencyUtils';
 
 const celebrate = async () => {
   const { default: confetti } = await import('canvas-confetti');
@@ -29,18 +38,23 @@ const celebrate = async () => {
 export default function ListScreen() {
   const store = useStore();
   const { user, enabled: authEnabled } = useAuth();
-  const { owned, currentList, products, limits, mode } = store;
-  const { openNewList } = useAppShell();
+  const navigate = useNavigate();
+  const { owned, shared, currentList, products, limits, mode } = store;
+  const { openNewList, openTemplate, openList } = useAppShell();
+  const lists = [...owned, ...shared];
 
   const role = currentList?.role ?? 'owner';
   const canEdit = role !== 'viewer';
   const isOwner = role === 'owner';
-  const listFull = limits && products.length >= limits.maxItemsPerList;
+  const maxItems = currentList?.maxItems ?? limits?.maxItemsPerList;
+  const listFull = maxItems !== undefined && products.length >= maxItems;
 
   const [editing, setEditing] = useState(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [deleteOneOpen, setDeleteOneOpen] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
+  const [budgetOpen, setBudgetOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
 
   useEffect(() => {
@@ -60,10 +74,14 @@ export default function ListScreen() {
 
   const collectedCount = products.filter((p) => p.collected).length;
   const allCollected = products.length > 0 && collectedCount === products.length;
+  const canFinish = canEdit && mode === 'cloud';
+
+  usePageTitle(currentList?.name);
 
   const wasComplete = useRef(allCollected);
   const lastListId = useRef(currentList?.id);
   const lastCount = useRef(products.length);
+  const bulkMarked = useRef(false);
   useEffect(() => {
     const sameList = lastListId.current === currentList?.id;
     const sameSize = lastCount.current === products.length;
@@ -74,25 +92,34 @@ export default function ListScreen() {
       return;
     }
     if (allCollected && !wasComplete.current) {
-      celebrate();
-      toast.success('Lista completa! Boas compras 🎉');
+      if (!bulkMarked.current) {
+        celebrate();
+        toast.success(
+          'Tudo no carrinho! 🎉',
+          canFinish ? { action: { label: 'Finalizar compra', onClick: () => setFinishOpen(true) } } : undefined
+        );
+      }
+      bulkMarked.current = false;
     }
     wasComplete.current = allCollected;
-  }, [allCollected, currentList?.id, products.length]);
+  }, [allCollected, currentList?.id, products.length, canFinish]);
 
-  const withUndo = (message, action) => {
-    const snapshot = products;
-    action();
+  const withUndo = async (message, undo, action) => {
+    const listId = currentList.id;
+    const done = await action();
+    if (done === false) return false;
     toast(message, {
-      action: { label: 'Desfazer', onClick: () => store.restoreProducts(snapshot) },
+      duration: 6000,
+      action: { label: 'Desfazer', onClick: () => store.restoreProducts({ listId, ...undo }) },
     });
+    return true;
   };
 
   const handleAdd = async (product) => {
     try {
       const added = await store.addProduct(product);
       if (added === false) return false;
-      toast.success(`${product.name.trim()} adicionado`, { duration: 1800 });
+      toast.success(`${product.name.trim()} adicionado`, { duration: 1500 });
       return true;
     } catch (error) {
       toast.error(error.message);
@@ -100,11 +127,105 @@ export default function ListScreen() {
     }
   };
 
-  const handleDelete = (product) => withUndo(`${product.name} removido`, () => store.removeProduct(product.id));
+  const handleAddMany = async (entries) => {
+    try {
+      const result = await store.addProducts(entries);
+      if (!result) return false;
+      const { added, skipped } = result;
+      toast.success(`${added} ${added === 1 ? 'item adicionado' : 'itens adicionados'}`);
+      if (skipped > 0) {
+        toast(`${skipped} ${skipped === 1 ? 'item não coube' : 'itens não couberam'} no limite de ${maxItems} da lista.`);
+      }
+      return true;
+    } catch (error) {
+      toast.error(error.message);
+      return false;
+    }
+  };
+
+  const handleSuggestion = ({ name, category, unit, lastPriceCents }) =>
+    handleAdd({
+      name,
+      category,
+      quantity: unit === 'kg' ? 4 : 1,
+      unit: unit ?? 'un',
+      unitPrice: store.memory.priceMemory ? (lastPriceCents ?? 0) / 100 : 0,
+      note: '',
+    });
+
+  const handleDelete = (product) => withUndo(`${product.name} removido`, { removed: [product] }, () => store.removeProduct(product.id));
+
+  const markAll = (collected) => {
+    const changed = products.filter((p) => p.collected !== collected).map((p) => ({ id: p.id, collected: p.collected }));
+    if (changed.length === 0) return;
+    bulkMarked.current = collected;
+    withUndo(collected ? 'Todos os itens marcados' : 'Todos os itens desmarcados', { changed }, () => store.setAllCollected(collected)).then(
+      (done) => {
+        bulkMarked.current = false;
+        if (done && collected) celebrate();
+      }
+    );
+  };
+
+  const clearPrices = () => {
+    const changed = products.filter((p) => p.unitPrice > 0).map((p) => ({ id: p.id, unitPrice: p.unitPrice }));
+    if (changed.length > 0) withUndo('Valores removidos', { changed }, store.clearPrices);
+  };
+
+  const handleBudget = async (budget) => {
+    try {
+      await store.setBudget(budget);
+      toast.success(budget ? 'Orçamento salvo' : 'Orçamento removido');
+      return true;
+    } catch (error) {
+      toast.error(error.message);
+      return false;
+    }
+  };
+
+  const handleFinish = async (input) => {
+    try {
+      const purchase = await store.finishPurchase(input);
+      toast.success(`Compra de ${formatBRL(purchase.totalCents / 100)} guardada no histórico`, {
+        duration: 6000,
+        action: { label: 'Ver histórico', onClick: () => navigate(`${APP_HOME}/historico`) },
+      });
+      return true;
+    } catch (error) {
+      toast.error(error.message);
+      return false;
+    }
+  };
+
+  const handleDuplicate = async () => {
+    try {
+      const copy = await store.duplicateList(currentList.id);
+      if (copy) toast.success(`Lista “${copy.name}” criada`);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const listText = () => listToText(currentList.name, products, store.categories);
+
+  const handleWhatsApp = () => {
+    if (products.length === 0) return toast('Adicione itens antes de enviar a lista.');
+    window.open(whatsappUrl(listText()), '_blank', 'noopener');
+  };
+
+  const handleCopy = async () => {
+    if (products.length === 0) return toast('Adicione itens antes de copiar a lista.');
+    try {
+      await navigator.clipboard.writeText(listText());
+      toast.success('Lista copiada');
+    } catch {
+      toast.error('Não foi possível copiar a lista.');
+    }
+  };
 
   const handleDeleteCurrent = async () => {
     const { id, name } = currentList;
-    await store.deleteLists([id]);
+    if (!(await store.deleteLists([id]))) throw new Error('delete_failed');
     toast(`Lista “${name}” excluída`);
   };
 
@@ -130,8 +251,8 @@ export default function ListScreen() {
     : listFull
       ? (
           <span>
-            Esta lista atingiu o limite de {limits.maxItemsPerList} itens. Remova algum item para adicionar outro
-            {mode === 'cloud' && limits.plan !== 'premium' && (
+            Esta lista atingiu o limite de {maxItems} itens. Remova algum item para adicionar outro
+            {mode === 'cloud' && isOwner && limits.plan !== 'premium' && (
               <>
                 {' '}ou{' '}
                 <Link to={`${APP_HOME}/planos`} className="font-medium text-foreground underline underline-offset-2">
@@ -146,7 +267,10 @@ export default function ListScreen() {
 
   return (
     <>
-      <main>
+      <div>
+        {store.ready && lists.length > 0 && (
+          <ListTabs lists={lists} currentId={currentList?.id} onSelect={openList} onNewList={openNewList} />
+        )}
         {currentList && store.ready && (
           <PageHeader>
             <div className="min-w-0 flex-1">
@@ -154,12 +278,17 @@ export default function ListScreen() {
                 list={currentList}
                 readOnlyTitle={!isOwner}
                 connection={store.connection}
+                canEdit={canEdit}
                 canDelete={isOwner && (mode !== 'local' || owned.findIndex((entry) => entry.id === currentList.id) > 0)}
                 onDelete={() => setDeleteOneOpen(true)}
                 onLeave={() => setLeaveOpen(true)}
                 onRename={store.renameList}
                 onCommit={store.commitListName}
                 onShare={handleShare}
+                onDuplicate={handleDuplicate}
+                onWhatsApp={handleWhatsApp}
+                onCopy={handleCopy}
+                onBudget={() => setBudgetOpen(true)}
               />
             </div>
           </PageHeader>
@@ -168,24 +297,29 @@ export default function ListScreen() {
           {!store.ready ? (
             <p className="py-16 text-center text-sm text-muted-foreground">Carregando suas listas...</p>
           ) : !currentList ? (
-            <div className="mx-auto max-w-md rounded-xl border bg-card px-6 py-14 text-center">
-              <h1 className="font-display text-xl font-semibold">Você ainda não tem listas</h1>
-              <p className="mt-2 text-sm text-muted-foreground">Crie uma lista do zero ou comece com um modelo pronto.</p>
-              <Button className="mt-6" onClick={openNewList}>
-                Criar minha primeira lista
+            <section className="mx-auto max-w-3xl rounded-xl border bg-card px-5 py-10 sm:px-8">
+              <h1 className="font-display text-2xl font-semibold">Vamos montar sua primeira lista</h1>
+              <p className="mt-2 text-sm text-muted-foreground">Comece do zero ou escolha um modelo. Dá para mudar tudo depois.</p>
+              <Button className="mt-5" onClick={openNewList}>
+                <Plus /> Criar lista vazia
               </Button>
-            </div>
+              <h2 className="mt-8 font-display text-base font-semibold">Modelos prontos</h2>
+              <TemplateOptions onPick={openTemplate} className="mt-3 lg:grid-cols-3" />
+            </section>
           ) : (
             <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
               <div className="min-w-0 space-y-5">
-
                 <div className="rounded-xl border bg-card p-4">
                   <AddProductForm
                     key={`form-${currentList.id}`}
                     onAdd={handleAdd}
+                    onAddMany={handleAddMany}
+                    memory={store.memory}
+                    pendingNames={products.filter((p) => !p.collected).map((p) => normalizeName(p.name))}
+                    canUpgrade={mode === 'cloud' && limits?.plan !== 'premium' && isOwner}
                     blockedReason={blockedReason}
                     count={products.length}
-                    max={limits?.maxItemsPerList}
+                    max={maxItems}
                   />
                 </div>
 
@@ -197,43 +331,65 @@ export default function ListScreen() {
                       readOnly={!canEdit}
                       currentUserId={user?.id}
                       onToggle={store.toggleProduct}
-                      onEdit={setEditing}
+                      onEdit={(product) => setEditing({ product, listId: currentList.id })}
                       onDelete={handleDelete}
-                      onCheckAll={() => withUndo('Todos os itens marcados', () => store.setAllCollected(true))}
-                      onUncheckAll={() => withUndo('Todos os itens desmarcados', () => store.setAllCollected(false))}
-                      onClearPrices={() => withUndo('Valores removidos', store.clearPrices)}
+                      onCheckAll={() => markAll(true)}
+                      onUncheckAll={() => markAll(false)}
+                      onClearPrices={clearPrices}
                       onClear={() => setClearOpen(true)}
                     />
                   </div>
                 ) : (
-                  <EmptyState />
+                  <EmptyState canEdit={canEdit} suggestions={store.memory.suggestions} onAdd={handleSuggestion} />
                 )}
 
                 <LockedProducts
                   products={store.lockedProducts ?? []}
-                  max={limits?.maxItemsPerList}
+                  max={maxItems}
                   canEdit={canEdit}
                   onDelete={(product) => store.removeProduct(product.id)}
                 />
 
-                <TotalBar products={products} className="xl:hidden" />
+                <TotalBar
+                  products={products}
+                  budget={(currentList.budgetCents ?? 0) / 100}
+                  onBudget={canEdit ? () => setBudgetOpen(true) : undefined}
+                  onFinish={canFinish ? () => setFinishOpen(true) : undefined}
+                  className="xl:hidden"
+                />
               </div>
 
               <aside className="hidden xl:sticky xl:top-8 xl:block">
-                <ListSummary list={currentList} products={products} onShare={handleShare} canEdit={canEdit} />
+                <ListSummary
+                  list={currentList}
+                  products={products}
+                  onShare={handleShare}
+                  canEdit={canEdit}
+                  onBudget={handleBudget}
+                  onFinish={canFinish ? () => setFinishOpen(true) : undefined}
+                />
               </aside>
             </div>
           )}
         </PageBody>
-      </main>
+      </div>
 
-      <EditProductDialog product={editing} onSave={store.updateProduct} onClose={() => setEditing(null)} />
+      <EditProductDialog product={canEdit && editing?.listId === currentList?.id ? editing?.product : null} onSave={store.updateProduct} onDelete={handleDelete} onClose={() => setEditing(null)} />
 
       <ClearCartModal
         open={clearOpen}
         onOpenChange={setClearOpen}
         productsCount={products.length}
-        onConfirm={() => withUndo('Lista esvaziada', store.clearProducts)}
+        onConfirm={() => withUndo('Lista esvaziada', { removed: products }, store.clearProducts)}
+      />
+
+      <FinishPurchaseModal open={finishOpen} onOpenChange={setFinishOpen} products={products} onConfirm={handleFinish} />
+
+      <BudgetModal
+        open={budgetOpen}
+        onOpenChange={setBudgetOpen}
+        budget={(currentList?.budgetCents ?? 0) / 100}
+        onSave={handleBudget}
       />
 
       <DeleteListModal

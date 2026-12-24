@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useShoppingLists } from '@/hooks/useShoppingLists';
 
+const NO_MEMORY = { priceMemory: false, suggestions: [] };
+
 const summarize = (list) => ({
   id: list.id,
   name: list.name,
@@ -8,6 +10,7 @@ const summarize = (list) => ({
   owner: null,
   itemCount: list.products.length,
   collectedCount: list.products.filter((p) => p.collected).length,
+  budgetCents: list.budgetCents ?? null,
 });
 
 export function useLocalStore() {
@@ -33,12 +36,22 @@ export function useLocalStore() {
     currentList,
     products: local.products,
     selectList: local.selectList,
-    createList: async () => local.createList(),
+    createList: async (name) => local.createList(name),
+    duplicateList: async (id) => local.duplicateList(id),
+    setBudget: async (budget) => local.setBudget(budget),
+    memory: NO_MEMORY,
     createListFromTemplate: async (template) => local.createListFromTemplate(template),
     renameList: local.renameList,
     commitListName: local.commitListName,
-    deleteLists: async (ids) => local.deleteLists(ids),
+    deleteLists: async (ids) => {
+      local.deleteLists(ids);
+      return true;
+    },
     addProduct: async (product) => local.addProduct(product),
+    addProducts: async (products) => {
+      products.forEach(local.addProduct);
+      return { added: products.length, skipped: 0 };
+    },
     updateProduct: local.updateProduct,
     toggleProduct: local.toggleProduct,
     removeProduct: local.removeProduct,

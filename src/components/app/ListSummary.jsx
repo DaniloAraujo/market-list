@@ -1,4 +1,5 @@
-import { Share2, Users } from 'lucide-react';
+import { ReceiptText, Share2, Users } from 'lucide-react';
+import BudgetCard from '@/components/app/BudgetCard';
 import { Button } from '@/components/ui/button';
 import { formatBRL } from '@/utils/currencyUtils';
 import { lineTotal } from '@/utils/quantityUtils';
@@ -16,7 +17,7 @@ function Kbd({ children }) {
   return <kbd className="rounded border bg-muted px-1.5 py-0.5 font-sans text-[11px] font-medium text-foreground">{children}</kbd>;
 }
 
-export default function ListSummary({ list, products, onShare, canEdit }) {
+export default function ListSummary({ list, products, onShare, canEdit, onBudget, onFinish }) {
   const total = products.reduce((sum, p) => sum + lineTotal(p), 0);
   const inCart = products.filter((p) => p.collected).reduce((sum, p) => sum + lineTotal(p), 0);
   const collected = products.filter((p) => p.collected).length;
@@ -43,8 +44,19 @@ export default function ListSummary({ list, products, onShare, canEdit }) {
           <Row label="No carrinho" value={formatBRL(inCart)} />
           <Row label="Falta pegar" value={formatBRL(Math.max(0, total - inCart))} />
         </dl>
+        {onFinish && (
+          <Button className="mt-5 w-full" onClick={onFinish} disabled={collected === 0}>
+            <ReceiptText /> Finalizar compra
+          </Button>
+        )}
+        {onFinish && collected === 0 && (
+          <p className="mt-2 text-center text-xs text-muted-foreground">Marque o que já está no carrinho para finalizar.</p>
+        )}
       </section>
 
+      <BudgetCard key={list.id} budget={(list.budgetCents ?? 0) / 100} total={total} canEdit={canEdit} onSave={onBudget} />
+
+      {(members > 0 || list.role !== 'owner') && (
       <section className="rounded-xl border bg-card p-5" aria-label="Compartilhamento">
         <h2 className="flex items-center gap-2 font-display text-base font-semibold">
           <Users className="h-4 w-4 text-muted-foreground" /> Compartilhamento
@@ -52,14 +64,13 @@ export default function ListSummary({ list, products, onShare, canEdit }) {
         <p className="mt-2 text-sm text-muted-foreground">
           {list.role !== 'owner'
             ? `Lista de ${list.owner?.name ?? 'outra pessoa'}.`
-            : members > 0
-              ? `Compartilhada com ${members} ${members === 1 ? 'pessoa' : 'pessoas'}.`
-              : 'Só você tem acesso a esta lista.'}
+            : `Compartilhada com ${members} ${members === 1 ? 'pessoa' : 'pessoas'}.`}
         </p>
         <Button variant="outline" size="sm" className="mt-4 w-full" onClick={onShare}>
-          <Share2 /> {list.role === 'owner' ? 'Compartilhar' : 'Ver participantes'}
+          <Share2 /> {list.role === 'owner' ? 'Gerenciar' : 'Ver participantes'}
         </Button>
       </section>
+      )}
 
       {canEdit && (
         <p className="px-1 text-xs text-muted-foreground">

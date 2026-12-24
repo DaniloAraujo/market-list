@@ -1,47 +1,4 @@
-import { useState } from 'react';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { releasePointerLock } from '@/lib/releasePointerLock';
-
-function ConfirmModal({ open, onOpenChange, title, description, confirmLabel, busyLabel, onConfirm }) {
-  const [busy, setBusy] = useState(false);
-
-  const confirm = async () => {
-    setBusy(true);
-    try {
-      await onConfirm();
-      onOpenChange(false);
-    } finally {
-      releasePointerLock();
-      setBusy(false);
-    }
-  };
-
-  return (
-    <AlertDialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
-          <Button variant="destructive" onClick={confirm} disabled={busy}>
-            {busy ? busyLabel : confirmLabel}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
+import ConfirmModal from '@/components/modals/ConfirmModal';
 
 export function DeleteListModal({ open, onOpenChange, list, onConfirm }) {
   const sharedWith = list?.role === 'owner' ? (list.memberCount ?? 0) : 0;

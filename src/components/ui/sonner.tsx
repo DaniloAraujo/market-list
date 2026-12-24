@@ -4,11 +4,14 @@ import { useTheme } from "@/hooks/useTheme"
 
 export function Toaster() {
   const { resolvedTheme } = useTheme()
+  const narrow = window.matchMedia?.("(max-width: 1279px)").matches
+  const offset = narrow ? { bottom: 132, left: 16, right: 16 } : 24
   return (
     <Sonner
       theme={resolvedTheme}
-      position="top-center"
-      offset={16}
+      position="bottom-center"
+      offset={offset}
+      mobileOffset={offset}
       toastOptions={{
         classNames: {
           toast:

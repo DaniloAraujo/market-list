@@ -16,7 +16,7 @@ const CurrencyInput = forwardRef(({ value, onChange, className, ...props }, ref)
       maxLength={14}
       className={cn('pl-9 tabular-nums', className)}
       value={formatCurrency(value)}
-      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').replace(/^0+/, ''))}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 8))}
       {...props}
     />
   </div>
