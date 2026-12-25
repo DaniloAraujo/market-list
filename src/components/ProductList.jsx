@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { CheckCheck, Eraser, MoreHorizontal, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -88,6 +88,8 @@ export default function ProductList({
   currentUserId,
 }) {
   const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const searchRef = useRef(null);
   const [category, setCategory] = useState('todos');
   const { custom } = useCategories();
 
@@ -104,6 +106,14 @@ export default function ProductList({
   const pending = filtered.filter((p) => !p.collected);
   const collected = filtered.filter((p) => p.collected);
   const pendingGroups = useMemo(() => groupByCategory(pending, custom), [pending, custom]);
+  const compact = categories.length > 1;
+
+  const toggleSearch = () => {
+    setQuery('');
+    setSearching(!searching);
+    if (!searching) requestAnimationFrame(() => searchRef.current?.focus());
+  };
+
   const renderItem = (p) => (
     <ProductItem
       key={p.id}
@@ -117,12 +127,12 @@ export default function ProductList({
   );
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-y-3">
+          <div className={cn('relative min-w-0 flex-1', compact && 'max-sm:order-4 max-sm:basis-full', compact && !searching && 'max-sm:hidden')}>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              ref={searchRef}
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -141,10 +151,22 @@ export default function ProductList({
               </button>
             )}
           </div>
+          {compact && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleSearch}
+              aria-expanded={searching}
+              aria-label={searching ? 'Fechar busca' : 'Abrir busca'}
+              className="max-sm:order-2 sm:hidden"
+            >
+              {searching ? <X /> : <Search />}
+            </Button>
+          )}
           {!readOnly && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Ações da lista">
+              <Button variant="ghost" size="icon" aria-label="Ações da lista" className="max-sm:order-3 max-sm:-ml-2">
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>
@@ -165,10 +187,9 @@ export default function ProductList({
             </DropdownMenuContent>
           </DropdownMenu>
           )}
-        </div>
 
-        {categories.length > 1 && (
-          <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {compact && (
+          <div className="scrollbar-none -ml-3 flex min-w-0 flex-1 gap-2 overflow-x-auto pl-3 max-sm:order-1 sm:ml-0 sm:basis-full sm:flex-wrap sm:pl-0">
             <CategoryChip active={activeCategory === 'todos'} onClick={() => setCategory('todos')}>
               Todos
             </CategoryChip>

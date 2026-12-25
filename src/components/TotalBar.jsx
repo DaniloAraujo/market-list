@@ -15,7 +15,7 @@ export default function TotalBar({ products, budget = 0, onBudget, onFinish, cla
   if (total <= 0 && !status && !canFinish) return null;
 
   return (
-    <div className={cn('sticky bottom-0 z-20 -mx-4 mt-6 border-t bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10', className)}>
+    <div className={cn('sticky bottom-0 z-20 -mx-4 !-mb-4 border-t bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:!-mb-6 sm:px-6 lg:-mx-10 lg:!-mb-8 lg:px-10', className)}>
       {status && (
         <button type="button" onClick={onBudget} disabled={!onBudget} className="mb-1.5 block min-h-10 w-full text-left" aria-label="Alterar orçamento">
           <BudgetBar status={status} className="h-1.5" />

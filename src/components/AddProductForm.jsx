@@ -55,6 +55,7 @@ function Suggestion({ id, entry, active, showPrice, onPick }) {
 export default function AddProductForm({ onAdd, onAddMany, blockedReason, count, max, memory = NO_MEMORY, pendingNames = [], canUpgrade = false }) {
   const [values, setValues] = useState(EMPTY);
   const [error, setError] = useState('');
+  const [engaged, setEngaged] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -189,7 +190,10 @@ export default function AddProductForm({ onAdd, onAddMany, blockedReason, count,
             className="h-11"
             value={values.name}
             error={error}
-            onFocus={() => setOpen(true)}
+            onFocus={() => {
+              setOpen(true);
+              setEngaged(true);
+            }}
             onBlur={() => setOpen(false)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
@@ -224,7 +228,7 @@ export default function AddProductForm({ onAdd, onAddMany, blockedReason, count,
         </ul>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className={cn('flex items-center gap-3', !engaged && !nearLimit && 'max-sm:hidden')}>
         {several ? (
           <p className="flex min-h-10 items-center gap-2 text-sm text-muted-foreground" role="status">
             <ListPlus className="h-4 w-4 shrink-0" aria-hidden="true" /> Vai adicionar {entries.length} itens

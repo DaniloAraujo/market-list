@@ -12,6 +12,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCents, formatDay, PERIODS, PLAN_BENEFITS, PLAN_FEATURES, PLAN_PRICES } from '@/lib/plans';
 import { useStore } from '@/stores/store-context';
 import { moveRadio } from '@/lib/radioKeys';
+import SwipeRow, { SWIPE_CARD } from '@/components/landing/SwipeRow';
 import { cn } from '@/lib/utils';
 
 const safePaymentUrl = (url) => (url && /^https:\/\//i.test(url) ? url : null);
@@ -44,7 +45,7 @@ function PlanCard({ planKey, price, period, current, action }) {
   const featured = planKey === 'plus';
   const saved = price === null ? 0 : PLAN_PRICES[planKey].monthly * months - price;
   return (
-    <article className={cn('flex flex-col rounded-xl border bg-card p-6', featured && 'border-primary shadow-lift')}>
+    <article className={cn(SWIPE_CARD, 'flex flex-col rounded-xl border bg-card p-6 md:p-5 lg:p-6', featured && 'border-primary sm:shadow-lift')}>
       <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-xl font-semibold tracking-tight">{plan.name}</h2>
         {current ? (
@@ -159,7 +160,7 @@ function StatusCard({ billing, onCancel, busy }) {
   return (
     <section className="flex flex-col gap-4 rounded-xl border bg-card p-5 sm:flex-row sm:items-center">
       <p className="flex-1 text-sm" role="status">{statusText(billing)}</p>
-      <div className="flex shrink-0 flex-wrap gap-2">
+      <div className="flex shrink-0 flex-wrap gap-2 empty:hidden">
         {paymentUrl && (
           <Button asChild>
             <a href={paymentUrl} target="_blank" rel="noreferrer">
@@ -318,7 +319,7 @@ export default function PlansScreen() {
   return (
     <>
       <PageHeader title="Planos" description="Mais listas, preços guardados e histórico completo das compras." />
-      <PageBody className="space-y-6">
+      <PageBody className="space-y-5 sm:space-y-6">
         {failed && !billing && (
           <p role="alert" className="rounded-xl border bg-card p-5 text-sm">
             Não foi possível carregar sua assinatura. Confira a conexão e tente de novo.
@@ -347,7 +348,7 @@ export default function PlansScreen() {
           </div>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
+        <SwipeRow as="div" label="Planos" startAt={currentPlan === 'premium' ? 2 : 1} className="md:grid-cols-3">
           <PlanCard
             planKey="free"
             price={null}
@@ -369,7 +370,7 @@ export default function PlansScreen() {
               action={actionFor(planKey)}
             />
           ))}
-        </div>
+        </SwipeRow>
 
         <p className="mx-auto max-w-2xl text-center text-xs text-muted-foreground">
           Pagamento por Pix, boleto ou cartão, processado pelo Asaas. A cobrança se renova a cada período e você pode cancelar

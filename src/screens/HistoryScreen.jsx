@@ -212,6 +212,8 @@ function UpgradeCard({ data }) {
   );
 }
 
+const monthName = (key) => monthLong(key).replace(/ de \d{4}$/, '');
+
 function EmptyHistory() {
   return (
     <section className="rounded-xl border bg-card px-6 py-14 text-center">
@@ -255,13 +257,13 @@ function HistoryContent({ data, onDeleted }) {
   return (
     <>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo do mês">
-        <Stat label={`Gasto em ${monthLong(current.key)}`} value={money(current.totalCents)} />
+        <Stat label={`Gasto em ${monthName(current.key)}`} value={money(current.totalCents)} />
         <Stat label="Compras no mês" value={current.count} />
         <Stat label="Média por compra" value={current.count > 0 ? money(current.totalCents / current.count) : 'Sem dados'} />
         <Stat
-          label="Comparado ao mês anterior"
+          label="Comparação"
           value={difference === null ? 'Sem dados' : `${difference > 0 ? '+' : ''}${money(difference)}`}
-          hint={difference === null ? null : difference > 0 ? 'Gastou mais' : difference < 0 ? 'Gastou menos' : 'Igual'}
+          hint={difference === null ? null : difference === 0 ? `igual a ${monthName(previous.key)}` : `${difference > 0 ? 'a mais' : 'a menos'} que em ${monthName(previous.key)}`}
         />
       </section>
 
@@ -273,8 +275,6 @@ function HistoryContent({ data, onDeleted }) {
         </section>
         <CategorySpend rows={data.categories} month={current.key} />
       </div>
-
-      <UpgradeCard data={data} />
 
       <section className="overflow-hidden rounded-xl border bg-card" aria-label="Compras do mês">
         <h2 className="border-b px-4 py-4 font-display text-base font-semibold sm:px-5">Compras de {monthLong(current.key)}</h2>
@@ -290,6 +290,8 @@ function HistoryContent({ data, onDeleted }) {
           </p>
         )}
       </section>
+
+      <UpgradeCard data={data} />
 
       <ConfirmModal
         open={Boolean(removing)}

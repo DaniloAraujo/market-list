@@ -1,4 +1,5 @@
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ChartPie, Eye, Globe, ListChecks, Lock, LogOut, MoreVertical, Pencil, Plus, ReceiptText, Sparkles, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/auth-context';
@@ -11,11 +12,12 @@ import { PLAN_FEATURES } from '@/lib/plans';
 import { APP_HOME, SITE_STATE } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
+const PROFILE = `${APP_HOME}/perfil`;
+
 const NAV = [
   { to: APP_HOME, end: true, label: 'Listas', Icon: ListChecks },
   { to: `${APP_HOME}/historico`, label: 'Histórico', Icon: ReceiptText },
   { to: `${APP_HOME}/graficos`, label: 'Gráficos', Icon: ChartPie },
-  { to: `${APP_HOME}/perfil`, label: 'Perfil', Icon: UserRound },
   ...(API_ENABLED ? [{ to: `${APP_HOME}/planos`, label: 'Planos', Icon: Sparkles }] : []),
 ];
 
@@ -95,7 +97,10 @@ function ListGroup({ title, lists, currentId, onSelect, action }) {
 function UserMenu({ onNavigate }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  if (!user) return null;
+  const { pathname } = useLocation();
+  const trigger = useRef(null);
+  const [container, setContainer] = useState(null);
+  if (!user) return <NavItem to={PROFILE} label="Perfil" Icon={UserRound} onNavigate={onNavigate} />;
 
   const handleLogout = async () => {
     onNavigate?.();
@@ -105,11 +110,15 @@ function UserMenu({ onNavigate }) {
   };
 
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} onOpenChange={() => setContainer(trigger.current?.closest('[role="dialog"]') ?? null)}>
       <DropdownMenuTrigger asChild>
         <button
+          ref={trigger}
           type="button"
-          className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className={cn(
+            'flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+            pathname === PROFILE && 'bg-muted'
+          )}
         >
           <Avatar user={user} className="h-8 w-8 text-sm" />
           <span className="min-w-0 flex-1">
@@ -119,9 +128,9 @@ function UserMenu({ onNavigate }) {
           <MoreVertical className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" side="top" className="pointer-events-auto w-56">
+      <DropdownMenuContent container={container} align="end" side="top" className="pointer-events-auto w-56">
         <DropdownMenuItem asChild>
-          <Link to={`${APP_HOME}/perfil`} onClick={onNavigate}>
+          <Link to={PROFILE} onClick={onNavigate}>
             <UserRound /> Meu perfil
           </Link>
         </DropdownMenuItem>

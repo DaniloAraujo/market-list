@@ -267,7 +267,7 @@ export default function ListScreen() {
 
   return (
     <>
-      <div>
+      <div className="flex min-h-full flex-col">
         {store.ready && lists.length > 0 && (
           <ListTabs lists={lists} currentId={currentList?.id} onSelect={openList} onNewList={openNewList} />
         )}
@@ -293,11 +293,11 @@ export default function ListScreen() {
             </div>
           </PageHeader>
         )}
-        <PageBody>
+        <PageBody className="flex flex-1 flex-col">
           {!store.ready ? (
             <p className="py-16 text-center text-sm text-muted-foreground">Carregando suas listas...</p>
           ) : !currentList ? (
-            <section className="mx-auto max-w-3xl rounded-xl border bg-card px-5 py-10 sm:px-8">
+            <section className="mx-auto w-full max-w-3xl rounded-xl border bg-card px-5 py-6 sm:px-8 sm:py-10">
               <h1 className="font-display text-2xl font-semibold">Vamos montar sua primeira lista</h1>
               <p className="mt-2 text-sm text-muted-foreground">Comece do zero ou escolha um modelo. Dá para mudar tudo depois.</p>
               <Button className="mt-5" onClick={openNewList}>
@@ -307,9 +307,9 @@ export default function ListScreen() {
               <TemplateOptions onPick={openTemplate} className="mt-3 lg:grid-cols-3" />
             </section>
           ) : (
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
-              <div className="min-w-0 space-y-5">
-                <div className="rounded-xl border bg-card p-4">
+            <div className="grid flex-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+              <div className="flex min-w-0 flex-col space-y-4 sm:space-y-5">
+                <div className="rounded-xl border bg-card p-3 sm:p-4">
                   <AddProductForm
                     key={`form-${currentList.id}`}
                     onAdd={handleAdd}
@@ -324,7 +324,7 @@ export default function ListScreen() {
                 </div>
 
                 {products.length > 0 ? (
-                  <div className="rounded-xl border bg-card p-4 sm:p-5">
+                  <div className="rounded-xl border bg-card p-3 sm:p-5">
                     <ProductList
                       key={`items-${currentList.id}`}
                       products={products}
@@ -350,6 +350,7 @@ export default function ListScreen() {
                   onDelete={(product) => store.removeProduct(product.id)}
                 />
 
+                <div className="flex-1 xl:hidden" aria-hidden="true" />
                 <TotalBar
                   products={products}
                   budget={(currentList.budgetCents ?? 0) / 100}

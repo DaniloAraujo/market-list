@@ -13,19 +13,19 @@ const EMOJI_BY_CATEGORY = Object.fromEntries(BUILTIN_CATEGORIES.map((category) =
 
 export function TemplateOptions({ onPick, className }) {
   return (
-    <ul className={cn('grid gap-2 sm:grid-cols-2', className)}>
+    <ul className={cn('grid gap-2 min-[360px]:grid-cols-2', className)}>
       {LIST_TEMPLATES.map((template) => (
         <li key={template.id}>
           <button
             type="button"
             onClick={() => onPick(template)}
-            className="flex min-h-12 w-full items-center gap-3 rounded-lg border bg-card px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="flex min-h-12 w-full items-center gap-2.5 rounded-lg border bg-card px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <span className="text-xl leading-none" aria-hidden="true">
               {template.emoji}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{template.name}</span>
+              <span className="line-clamp-2 text-sm font-medium leading-tight">{template.name}</span>
               <span className="block text-xs text-muted-foreground">{template.items.length} itens</span>
             </span>
           </button>

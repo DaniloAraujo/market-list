@@ -22,7 +22,7 @@ function Plan({ planKey, period, authed }) {
   const target = authed ? `${APP_HOME}/planos` : '/login?mode=register';
 
   return (
-    <article className={cn(SWIPE_CARD, 'flex flex-col rounded-2xl border bg-background p-6 sm:p-7', featured && 'border-primary bg-card sm:shadow-lift')}>
+    <article className={cn(SWIPE_CARD, 'flex flex-col rounded-2xl border bg-background p-6 md:p-5 lg:p-7', featured && 'border-primary bg-card sm:shadow-lift')}>
       <div className="flex min-h-6 items-center justify-between gap-2">
         <h3 className="font-display text-xl font-semibold">{PLAN_FEATURES[planKey].name}</h3>
         {featured && <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">Recomendado</span>}
@@ -86,7 +86,7 @@ export default function Pricing({ authed }) {
             ))}
           </div>
         </div>
-        <SwipeRow as="div" label="Planos" className="mt-8 sm:mt-10 sm:gap-5 lg:grid-cols-3">
+        <SwipeRow as="div" label="Planos" className="mt-8 sm:mt-10 sm:gap-5 md:grid-cols-3 md:gap-4 lg:gap-5">
           {['free', 'plus', 'premium'].map((planKey) => (
             <Plan key={planKey} planKey={planKey} period={period} authed={authed} />
           ))}

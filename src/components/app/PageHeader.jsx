@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 export function PageHeader({ title, description, actions, actionsClassName, children, className }) {
   return (
     <header className={cn('border-b bg-card', className)}>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 sm:px-6 sm:py-5 lg:px-10">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6 sm:py-5 lg:px-10">
         {children ?? (
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-2xl font-semibold tracking-tight">{title}</h1>
@@ -17,5 +17,5 @@ export function PageHeader({ title, description, actions, actionsClassName, chil
 }
 
 export function PageBody({ className, children }) {
-  return <div className={cn('px-4 py-6 sm:px-6 lg:px-10 lg:py-8', className)}>{children}</div>;
+  return <div className={cn('px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8', className)}>{children}</div>;
 }

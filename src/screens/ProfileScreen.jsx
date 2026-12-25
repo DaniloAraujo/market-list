@@ -34,12 +34,12 @@ function Card({ title, description, children, className = '' }) {
 
 function Stat({ Icon, label, value, hint }) {
   return (
-    <div className="flex items-center gap-3 px-6 py-4 lg:py-0">
-      <span className="grid h-10 w-10 shrink-0 place-content-center rounded-lg bg-primary-soft text-accent-foreground">
+    <div className="flex min-w-0 items-center gap-3 px-3 py-3 max-sm:justify-center max-sm:text-center sm:px-6 sm:py-4 lg:py-0">
+      <span className="hidden h-10 w-10 shrink-0 place-content-center rounded-lg bg-primary-soft sm:grid text-accent-foreground">
         <Icon className="h-5 w-5" />
       </span>
       <div>
-        <p className="font-display text-2xl font-semibold leading-none tabular-nums">{value}</p>
+        <p className="font-display text-xl font-semibold leading-none tabular-nums sm:text-2xl">{value}</p>
         <p className="mt-1 text-xs text-muted-foreground">
           {label}
           {hint && <span className="text-muted-foreground"> · {hint}</span>}
@@ -58,11 +58,10 @@ function IdentityCard({ user, onUser }) {
     const all = [...store.owned, ...store.shared];
     return {
       lists: store.owned.length,
-      maxLists: store.limits?.maxLists,
       shared: store.shared.length,
       items: all.reduce((sum, list) => sum + (list.itemCount ?? 0), 0),
     };
-  }, [store.owned, store.shared, store.limits]);
+  }, [store.owned, store.shared]);
 
   const run = async (action, message) => {
     setBusy(true);
@@ -90,7 +89,7 @@ function IdentityCard({ user, onUser }) {
 
   return (
     <section className="grid overflow-hidden rounded-xl border bg-card lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-      <div className="flex flex-wrap items-center gap-5 p-6">
+      <div className="flex flex-wrap items-center gap-4 p-4 sm:gap-5 sm:p-6">
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
@@ -98,7 +97,7 @@ function IdentityCard({ user, onUser }) {
           aria-label="Alterar foto de perfil"
           className="group relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60"
         >
-          <Avatar user={user} className="h-20 w-20 text-2xl" />
+          <Avatar user={user} className="h-16 w-16 text-xl sm:h-20 sm:w-20 sm:text-2xl" />
           <span className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-content-center rounded-full border-2 border-card bg-primary text-primary-foreground transition-transform group-hover:scale-105">
             <Camera className="h-3.5 w-3.5" />
           </span>
@@ -106,7 +105,7 @@ function IdentityCard({ user, onUser }) {
         <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={upload} />
 
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-display text-2xl font-semibold tracking-tight">{user.name}</h2>
+          <h2 className="truncate font-display text-xl font-semibold tracking-tight sm:text-2xl">{user.name}</h2>
           <p className="truncate text-sm text-muted-foreground">{user.email}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={busy}>
@@ -121,10 +120,10 @@ function IdentityCard({ user, onUser }) {
         </div>
       </div>
 
-      <div className="grid border-t sm:grid-cols-3 sm:divide-x lg:h-full lg:border-l lg:border-t-0 lg:py-6">
-        <Stat Icon={ListChecks} label="Minhas listas" value={stats.lists} hint={stats.maxLists ? `de ${stats.maxLists}` : null} />
-        <Stat Icon={Users} label="Compartilhadas comigo" value={stats.shared} />
-        <Stat Icon={ShoppingBasket} label="Itens no total" value={stats.items} />
+      <div className="grid grid-cols-3 divide-x border-t lg:h-full lg:border-l lg:border-t-0 lg:py-6">
+        <Stat Icon={ListChecks} label="Minhas listas" value={stats.lists} />
+        <Stat Icon={Users} label="Compartilhadas" value={stats.shared} />
+        <Stat Icon={ShoppingBasket} label="Itens" value={stats.items} />
       </div>
     </section>
   );
@@ -215,10 +214,10 @@ function AccountProfile({ user, onUser }) {
         }
       />
 
-      <PageBody className="space-y-6">
+      <PageBody className="space-y-4 sm:space-y-6">
         <IdentityCard user={user} onUser={onUser} />
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
           <PlanCard />
           <Card title="Conta" description="Seus dados de acesso.">
             <div className="divide-y">
@@ -250,7 +249,7 @@ function AccountProfile({ user, onUser }) {
 
         <section className="flex flex-col gap-4 rounded-xl border border-destructive/30 bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-content-center rounded-lg bg-destructive/10 text-destructive">
+            <span className="hidden h-10 w-10 shrink-0 place-content-center rounded-lg bg-destructive/10 sm:grid text-destructive">
               <UserX className="h-5 w-5" />
             </span>
             <div>
