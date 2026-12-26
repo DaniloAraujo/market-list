@@ -43,7 +43,7 @@ export function BudgetForm({ budget, onSave, onClose }) {
         save(centsToReais(cents) || null);
       }}
     >
-      <CurrencyInput value={cents} onChange={setCents} aria-label="Orçamento da lista em reais" autoFocus />
+      <CurrencyInput value={cents} onChange={setCents} aria-label="Orçamento da lista em reais" />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={busy}>
           Salvar

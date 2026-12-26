@@ -38,3 +38,13 @@ test('no menu do celular, a conta abre Meu perfil e Sair', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Sair' }).click();
   await expect(page).toHaveURL(/4178\/$/);
 });
+
+test('o orçamento abre sem focar o campo', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/app');
+  await page.getByRole('button', { name: /opções da lista/i }).click();
+  await page.getByRole('menuitem', { name: /orçamento/i }).click();
+  const field = page.getByLabel('Orçamento da lista em reais');
+  await expect(field).toBeVisible();
+  await expect(field).not.toBeFocused();
+});
